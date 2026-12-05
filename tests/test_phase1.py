@@ -145,7 +145,7 @@ def test_ip_port_mask_selects_only_addresses_and_ports():
 def test_loader_end_to_end(capture, tmp_path, monkeypatch):
     monkeypatch.setattr(data, "FEATURES_DIR", tmp_path / "features")
     data.build_features(capture, group_key="cap", n_packets=2)
-    X, y, groups = data.load_data("31")
+    X, y, groups = data.load_data("31", group_by=None)
     assert X.shape[0] == len(y) == len(groups) == 4
     assert not X.isna().any().any()
     assert not any("ipv4_src" in c or "tcp_sport" in c or "udp_dport" in c for c in X.columns)
@@ -162,7 +162,7 @@ def test_loader_without_group_key_returns_none(capture, tmp_path, monkeypatch):
     data.build_features(capture, n_packets=1)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        _, _, groups = data.load_data("7")
+        _, _, groups = data.load_data("7", group_by=None)
     assert groups is None and caught
 
 
@@ -182,6 +182,7 @@ def test_loader_burst_groups(capture, tmp_path, monkeypatch):
     data.build_features(capture, n_packets=1)
     _, y, groups = data.load_data("31", group_by="burst")
     assert len(groups) == len(y) == 4
+    assert data.load_data("31")[2].tolist() == groups.tolist()   # burst is the default
     with pytest.raises(ValueError):
         data.load_data("31", group_by="nonsense")
 

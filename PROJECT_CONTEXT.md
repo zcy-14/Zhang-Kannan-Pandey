@@ -131,16 +131,21 @@ project/
   report/
 ```
 
-## 9. Open questions
+## 9. Decisions
 
-**Resolved in Phase 1:**
+- **Session definition (Step 1.3), decided 2026-12-05: the burst proxy.** The dataset has no session or capture identifier, so `groups` = `load_data(..., group_by="burst")` (`capture_bursts` in `src/data.py`): samples of one 31-class label sorted by start time, a new burst after a gap of more than 10 minutes. This is inferred from timestamps, not supplied, and the report must say so. Consequence: 28 of 31 classes have 3 or fewer bursts, so classes that land only in train or only in test under the session split must be recorded and reported (Step 2.2), never dropped silently. Treat the session-split gap as a lower bound on leakage, since a burst can still contain several true sessions.
+- **Packets per sample (Step 1.4), decided 2026-12-05: keep 10** (`features.N_PACKETS`), matching the paper's Table 1 for netML Non-VPN (the paper's example commands use 5, which contradicts its table). No payload bytes (`PAYLOAD_BYTES = 0`, the paper's setting for 18 and 31 classes); the published 7-class 81.9 adds 10 payload bytes per packet, so a 7-class comparison against 81.9 needs `PAYLOAD_BYTES = 10` (the 76.1 in the paper matches our default). Most columns are padding (median sample has 2 packets), which makes the matrix large (158,355 x 8,960 int8 after dropping IP/port); subsample if a model is too slow on a laptop, and say so.
+- **Features:** the raw pcaps had to be processed ourselves; we use our own nPrint-style bit layout (`src/features.py`), not the official `nprint` binary, and say so in the report.
+
+## 10. Open questions
+
+**Resolved:**
 - Features are not precomputed: the data is raw pcapML packets, so we extract the nPrint bits ourselves (20 seconds for the full set).
 - The 7, 18 and 31-class labels are the three parts of one `easy_medium_hard` string (rules in Section 1b, documented on the benchmark page).
 - The Drive file ID matches the benchmark page's link, so we have the intended file.
+- Session definition and packets per sample: see Section 9 (burst proxy; 10 packets).
 
 **Open:**
-- **Session definition (blocking Step 2.2).** The data has no session ID. Options: use the capture-burst proxy and report which classes cannot be split; use a different gap threshold; or report that a session-level split is not supported by the supplied metadata. Consider asking the instructor. Do not use the 5-tuple.
-- Packets per sample for modeling. The paper's table says 10, but 82% of samples have 2 or fewer packets, so most columns are padding and the 1.6 GB matrix is heavy for a laptop. Decide whether to use fewer packets or subsample.
 - Dataset license and terms (UNB ISCX VPN-nonVPN) are still to be read; the benchmark page says "Disallowed Features: None", so dropping IPs and ports is our choice, not a benchmark rule.
 - Which other teams use this dataset? Share the loader and split.
 - Does the compute budget allow AutoGluon on 31 classes? Decide after the 7-class timing.

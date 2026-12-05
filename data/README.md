@@ -61,21 +61,62 @@ either way.
 
 ### Session identifier (Step 1.3)
 
-The file has **no session or capture identifier**. What exists:
+The file has **no session or capture identifier**, so `groups` is a proxy.
+**Decision (2026-12-05, see PROJECT_CONTEXT.md §9): the burst proxy.**
 
-- `start_time` (first packet) is saved in the manifest.
-- Most classes come from very few capture bursts: with a gap of 10 minutes
-  between samples, 28 of 31 classes have 3 or fewer bursts, and 19 of 31
-  classes occur on a single day.
-- `load_data(..., group_by="burst")` returns that burst proxy as `groups`
-  (see `capture_bursts`). It is inferred from timestamps, not supplied, and
-  must be described that way. The default is `groups=None`.
+- A *burst* is a run of same-31-class-label samples with no gap longer than
+  10 minutes between consecutive `start_time`s (`capture_bursts` in
+  `src/data.py`). It is inferred from timestamps, not supplied, and must be
+  described that way in the report. It is the default:
+  `load_data(granularity)` returns it as `groups`; `group_by=None` gives the
+  manifest's own group column (none in this dataset, so `None`).
+- Groups never span labels, so the 7- and 18-class group counts follow from the
+  31-class table below.
 
-Consequence: a split by burst leaves many classes with one group, so they would
-fall entirely in train or entirely in test. Step 2.2 requires recording those
-classes rather than dropping them silently. The team still has to decide
-whether to use this proxy, a stricter or looser gap, or to report that a
-session-level split is not supported by the data.
+Groups (bursts) per 31-class label, computed from the full dataset (158,355
+samples; 5 s to build):
+
+| 31-class label | Samples | Bursts | Largest burst (% of samples) |
+|---|---:|---:|---:|
+| `file-transfer_scp_scp-up` | 84 | 1 | 100% |
+| `tor_facebook_tor-facebook` | 5 | 1 | 100% |
+| `file-transfer_ftps_ftps-up` | 144 | 1 | 100% |
+| `file-transfer_ftps_ftps-down` | 606 | 1 | 100% |
+| `tor_google_tor-google` | 5 | 1 | 100% |
+| `chat_skype_skype-chat` | 2,938 | 1 | 100% |
+| `tor_twitter_tor-twitter` | 6 | 1 | 100% |
+| `video_vimeo_vimeo` | 410 | 1 | 100% |
+| `chat_hangouts_hangouts-chat` | 338 | 1 | 100% |
+| `video_netflix_netflix` | 255 | 1 | 100% |
+| `audio_spotify_spotify` | 204 | 1 | 100% |
+| `video_skype_skype-video` | 543 | 1 | 100% |
+| `video_vimeo_tor-vimeo` | 12 | 1 | 100% |
+| `tor_youtube_tor-youtube` | 93 | 1 | 100% |
+| `p2p_torrent_torrent` | 1,045 | 1 | 100% |
+| `video_facebook_facebook-video` | 402 | 2 | 57% |
+| `video_hangouts_hangouts-video` | 1,507 | 2 | 96% |
+| `video_youtube_youtube` | 840 | 2 | 82% |
+| `file-transfer_scp_scp-down` | 86 | 2 | 56% |
+| `email_email_email` | 2,898 | 2 | 84% |
+| `audio_voipbuster_voipbuster` | 2,773 | 2 | 64% |
+| `audio_skype_skype-audio` | 21,131 | 2 | 98% |
+| `file-transfer_skype_skype-file` | 31,006 | 3 | 99% |
+| `file-transfer_sftp_sftp-down` | 79 | 3 | 42% |
+| `chat_icq_icq-chat` | 434 | 3 | 83% |
+| `chat_gmail_gmail-chat` | 446 | 3 | 55% |
+| `chat_aim_aim-chat` | 409 | 3 | 88% |
+| `audio_facebook_facebook-audio` | 43,454 | 3 | 99% |
+| `chat_facebook_facebook-chat` | 505 | 4 | 74% |
+| `audio_hangouts_hangouts-audio` | 45,588 | 4 | 96% |
+| `file-transfer_sftp_sftp-up` | 109 | 4 | 29% |
+
+Summary: 15 of 31 classes have a **single** burst, 28 have 3 or fewer, and none
+has more than 4. A single-burst class cannot appear in both train and test of a
+group split, so it lands entirely on one side. The 7-class label `p2p` has one
+burst (all of it is `torrent`), and several 18-class labels (netflix, twitter,
+google, torrent, spotify) have one. Step 2.2 must record these classes rather
+than drop them silently, and the report should present the session-split gap
+as a lower bound on leakage, since one burst can hold several true sessions.
 
 ## Features
 
@@ -96,12 +137,13 @@ after dropping IP/port.
 
 ## Still open
 
-1. Decide the session definition (above).
-2. Decide packets per sample for modeling. With 10 packets most columns are
-   padding; fewer packets or a subsample is much lighter on a laptop.
-3. Dataset license: the benchmark site is Apache 2.0, but the data comes from
+1. Dataset license: the benchmark site is Apache 2.0, but the data comes from
    UNB's ISCX VPN-nonVPN. Read their terms, and cite the netML paper (Barut et
    al., arXiv 2004.13006) and the nPrint paper (Holland et al., CCS '21).
+
+Decided: session definition = burst proxy (above); packets per sample = 10, as
+in the paper's Table 1 (see PROJECT_CONTEXT.md §9). With 10 packets most columns
+are padding, so subsample if a model is too slow on a laptop.
 
 The benchmark page lists "Disallowed Features: None", so dropping IPs and ports
 is our choice (instructor guidance), not a benchmark rule. The published numbers
