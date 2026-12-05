@@ -116,7 +116,8 @@ def load_data(granularity, drop_ip_port=True, group_by="burst"):
     """Return (X, y, groups) for one granularity.
 
     X: DataFrame of int8 nPrint bits (IP address and port bits removed unless
-       drop_ip_port=False). y: Series of class labels. groups: by default the
+       drop_ip_port=False; drop_ip_port="ip_only" removes IP addresses but keeps
+       ports, the paper's setup). y: Series of class labels. groups: by default the
        capture-burst proxy from capture_bursts(), because the dataset has no
        session identifier (Step 1.3). group_by=None uses the manifest's own
        group column instead (empty for this dataset, so groups=None).
@@ -127,6 +128,11 @@ def load_data(granularity, drop_ip_port=True, group_by="burst"):
             f"{FEATURES_DIR / 'X.npy'} is missing. Run `python -m src.build_features`.")
     columns = json.loads((FEATURES_DIR / "columns.json").read_text())
     bits = np.load(FEATURES_DIR / "X.npy", mmap_mode="r")
-    keep = ~features.ip_port_mask(columns) if drop_ip_port else np.ones(len(columns), bool)
+    if drop_ip_port == "ip_only":          # the paper's setup: IP addresses removed, ports kept
+        keep = ~features.ip_port_mask(columns, features.IP_FIELDS)
+    elif drop_ip_port:
+        keep = ~features.ip_port_mask(columns)
+    else:
+        keep = np.ones(len(columns), bool)
     X = pd.DataFrame(np.asarray(bits[:, keep]), columns=[c for c, k in zip(columns, keep) if k])
     return X, y, groups

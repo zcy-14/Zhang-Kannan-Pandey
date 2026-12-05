@@ -2,18 +2,15 @@
 
     from src.metrics import evaluate, log_result, save_predictions
     m = evaluate(y_test, y_pred)                       # balanced_acc, macro_f1, per_class, confusion
-    log_result("rf", "7", "session", m["balanced_acc"], m["macro_f1"], seconds)
-    save_predictions("rf", "7", "session", s.test, y_test, y_pred)
+    log_result("rf", "7", "random", m["balanced_acc"], m["macro_f1"], seconds)
+    save_predictions("rf", "7", "random", s.test, y_test, y_pred)
 
 Scores are fractions in [0, 1] (scikit-learn's convention); the leaderboard
 numbers in src/config.py are percentages, so multiply by 100 to compare.
 
 Which classes count: by default the classes present in y_true. A class that is
-only predicted (for example a session-split "train only" class, see
-src/splits.py) adds no row to the average, but predicting it is still an error
-for the true class. Pass `labels` to score a subset, for example the random
-split restricted to the session split's eval_classes, so that the
-random-vs-session gap compares the same classes.
+only predicted adds no row to the average, but predicting it is still an error
+for the true class. Pass `labels` to score a subset of classes.
 """
 import numpy as np
 import pandas as pd

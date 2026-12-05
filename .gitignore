@@ -21,3 +21,6 @@ venv/
 # generated train/test splits (re-created by `python -m src.splits`)
 splits/*
 !splits/.gitkeep
+
+# AutoGluon saved predictors
+results/autogluon/models/

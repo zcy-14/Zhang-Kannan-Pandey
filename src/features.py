@@ -37,7 +37,9 @@ TCP_FIELDS = [("tcp_sport", 16), ("tcp_dport", 16), ("tcp_seq", 32), ("tcp_ack",
 UDP_FIELDS = [("udp_sport", 16), ("udp_dport", 16), ("udp_len", 16), ("udp_cksum", 16)]
 
 # Fields that identify hosts or services. Dropped by default (a leak, not a feature).
-IP_PORT_FIELDS = ("ipv4_src", "ipv4_dst", "tcp_sport", "tcp_dport", "udp_sport", "udp_dport")
+IP_FIELDS = ("ipv4_src", "ipv4_dst")
+PORT_FIELDS = ("tcp_sport", "tcp_dport", "udp_sport", "udp_dport")
+IP_PORT_FIELDS = IP_FIELDS + PORT_FIELDS
 
 IPV4_BITS = sum(w for _, w in IPV4_FIELDS)    # 480
 TCP_BITS = sum(w for _, w in TCP_FIELDS)      # 480
@@ -56,11 +58,11 @@ def feature_columns(n_packets=N_PACKETS, payload_bytes=PAYLOAD_BYTES):
     return [f"p{i}_{c}" for i in range(n_packets) for c in packet_columns(payload_bytes)]
 
 
-def ip_port_mask(columns):
-    """Boolean array, True for columns that are IP-address or port bits."""
+def ip_port_mask(columns, fields=IP_PORT_FIELDS):
+    """Boolean array, True for columns that are IP-address or port bits (or only `fields`)."""
     # The field name sits between an optional "p{i}_" prefix and the "_{bit}" suffix.
     pattern = re.compile(r"^(?:p\d+_)?(.+)_\d+$")
-    return np.array([pattern.match(c).group(1) in IP_PORT_FIELDS for c in columns])
+    return np.array([pattern.match(c).group(1) in fields for c in columns])
 
 
 def _bits(raw, n_bits):
