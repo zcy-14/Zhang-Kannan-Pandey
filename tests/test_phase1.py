@@ -154,7 +154,7 @@ def test_loader_end_to_end(capture, tmp_path, monkeypatch):
     assert X_full.shape[1] > X.shape[1]
     assert set(data.load_data("7")[1]) == {"video", "audio"}
     assert set(data.load_data("18")[1]) == {"youtube", "vimeo", "skype"}
-    assert set(y) == {"video_youtube_youtube", "video_vimeo_vimeo", "audio_skype_skype-audio"}
+    assert set(y) == {"youtube", "vimeo", "skype-audio"}               # hard label = third part
 
 
 def test_loader_without_group_key_returns_none(capture, tmp_path, monkeypatch):
