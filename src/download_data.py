@@ -14,7 +14,7 @@ import sys
 from src.config import DATA_DIR
 
 RAW_DIR = DATA_DIR / "raw"
-# Google Drive link supplied by Chengyue. TODO: confirm it matches the link on the benchmark page.
+# Google Drive link from the benchmark page (checked: same file ID as the page's link).
 DATA_URL = "https://drive.google.com/file/d/1uEbrL9fl1kd5hDCziSjTEnzbtXUZYIdM/view"
 
 
