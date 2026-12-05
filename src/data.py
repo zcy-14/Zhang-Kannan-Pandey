@@ -89,32 +89,45 @@ def capture_bursts(manifest, gap_seconds=600):
     return new_burst.cumsum().reindex(manifest.index).astype(str)
 
 
-def load_data(granularity, drop_ip_port=True, group_by="burst"):
-    """Return (X, y, groups) for one granularity.
+def load_labels(granularity, group_by="burst"):
+    """Return (y, groups) for one granularity without loading the feature matrix.
 
-    X: DataFrame of int8 nPrint bits (IP address and port bits removed unless
-       drop_ip_port=False). y: Series of class labels. groups: None by default
-       because the dataset has no session identifier (Step 1.3). With
-       group_by="burst" it is the capture-burst proxy from capture_bursts().
+    Same y and groups as load_data; the splits (src/splits.py) only need these.
     """
     granularity = str(granularity)
     if granularity not in GRANULARITIES:
         raise ValueError(f"granularity must be one of {GRANULARITIES}, got {granularity!r}")
-    if not (FEATURES_DIR / "X.npy").exists():
+    if not (FEATURES_DIR / "manifest.csv").exists():
         raise FileNotFoundError(
             f"{FEATURES_DIR} is empty. Run `python -m src.download_data`, then `python -m src.build_features`.")
-    columns = json.loads((FEATURES_DIR / "columns.json").read_text())
     manifest = pd.read_csv(FEATURES_DIR / "manifest.csv", dtype=str)
-    bits = np.load(FEATURES_DIR / "X.npy", mmap_mode="r")
-    keep = ~features.ip_port_mask(columns) if drop_ip_port else np.ones(len(columns), bool)
-    X = pd.DataFrame(np.asarray(bits[:, keep]), columns=[c for c, k in zip(columns, keep) if k])
     y = manifest[f"label_{granularity}"]
     if group_by == "burst":
-        return X, y, capture_bursts(manifest)
+        return y, capture_bursts(manifest)
     if group_by is not None:
         raise ValueError(f"group_by must be None or 'burst', got {group_by!r}")
     if manifest["group"].isna().all():
         warnings.warn("No session identifier in the manifest: groups=None, "
-                      "so a session-level split cannot be built.", stacklevel=2)
-        return X, y, None
-    return X, y, manifest["group"]
+                      "so a session-level split cannot be built.", stacklevel=3)
+        return y, None
+    return y, manifest["group"]
+
+
+def load_data(granularity, drop_ip_port=True, group_by="burst"):
+    """Return (X, y, groups) for one granularity.
+
+    X: DataFrame of int8 nPrint bits (IP address and port bits removed unless
+       drop_ip_port=False). y: Series of class labels. groups: by default the
+       capture-burst proxy from capture_bursts(), because the dataset has no
+       session identifier (Step 1.3). group_by=None uses the manifest's own
+       group column instead (empty for this dataset, so groups=None).
+    """
+    y, groups = load_labels(granularity, group_by)
+    if not (FEATURES_DIR / "X.npy").exists():
+        raise FileNotFoundError(
+            f"{FEATURES_DIR / 'X.npy'} is missing. Run `python -m src.build_features`.")
+    columns = json.loads((FEATURES_DIR / "columns.json").read_text())
+    bits = np.load(FEATURES_DIR / "X.npy", mmap_mode="r")
+    keep = ~features.ip_port_mask(columns) if drop_ip_port else np.ones(len(columns), bool)
+    X = pd.DataFrame(np.asarray(bits[:, keep]), columns=[c for c, k in zip(columns, keep) if k])
+    return X, y, groups

@@ -26,6 +26,7 @@ From the repo root, after `pip install -r requirements.txt`:
 python -m src.download_data
 python -m src.inspect_dataset data/raw/traffic.pcapng.gz     # Steps 1.2 and 1.3 report
 python -m src.build_features data/raw/traffic.pcapng.gz      # about 20 s, writes 1.6 GB
+python -m src.splits                                         # about 15 s, writes splits/*.npz
 python -m pytest tests/
 ```
 
