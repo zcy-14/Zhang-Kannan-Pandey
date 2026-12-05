@@ -1,0 +1,19 @@
+# raw data and large feature files (re-created by the download/extraction scripts)
+data/*
+!data/README.md
+*.parquet
+*.pcap
+*.pcapng
+*.npy
+
+# AutoGluon model dirs
+AutogluonModels/
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+.DS_Store
