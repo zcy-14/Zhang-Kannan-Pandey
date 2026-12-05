@@ -123,8 +123,8 @@ project/
   notebook.ipynb         # end-to-end run
   src/ config.py pcapng.py features.py data.py          # done (Phase 1)
        download_data.py build_features.py inspect_dataset.py
-       splits.py metrics.py                              # done (Phase 2, Diya)
-       models.py                                         # still to write
+       splits.py metrics.py                              # done (Phase 2, Diya; random split only)
+       models.py autogluon_models.py                     # majority + rf done (Phase 3); AutoGluon runner untested
   tests/test_phase1.py test_phase2.py   # pytest tests/ (synthetic data, no dataset needed)
   data/                  # raw/ and features/ are git-ignored; see data/README.md
   splits/                # saved indices
