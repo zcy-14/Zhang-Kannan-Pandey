@@ -13,7 +13,7 @@ RESULTS_CSV = RESULTS_DIR / "results.csv"
 
 # Class granularities (strings, per the project conventions).
 GRANULARITIES = ("7", "18", "31")
-SPLIT_TYPES = ("random",)
+SPLIT_TYPES = ("random", "session")
 
 # Published pcapML leaderboard balanced accuracy (%), for comparison.
 LEADERBOARD_BA = {"7": 81.9, "18": 66.2, "31": 60.9}

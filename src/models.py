@@ -9,8 +9,15 @@ Usage (from the repo root, after src.build_features and src.splits):
     python -m src.models --models rf --n-packets 4                        # first 4 packets only, full train set
     python -m src.models --models rf --max-train 5000 --no-log   # quick check; logs nothing
 
-Every run trains on the 75% train indices of the random split and scores the 25% test
-indices. One row per (model, granularity) goes to results/results.csv. Test-set predictions are saved to results/predictions/ so any metric can be recomputed
+Every run trains on a split's train indices and scores its test indices (the random split and
+the session split, see src/splits.py). Rows go to results/results.csv; a model name may carry
+suffixes for the feature set and packets (rf_ports, rf_p4, ...) and these model names are used:
+
+    majority, rf                 all classes present in the split's test set
+    majority_matched, rf_matched random split only, scored on the session split's eval_classes,
+                                 so the random-vs-session gap compares the same classes
+
+Test-set predictions are saved to results/predictions/ so any metric can be recomputed
 later without retraining.
 """
 import argparse
@@ -19,7 +26,7 @@ import time
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 
-from src.config import GRANULARITIES, SEED
+from src.config import GRANULARITIES, SEED, SPLIT_TYPES
 from src.data import load_data
 from src.metrics import evaluate, log_result, save_predictions
 from src.splits import load_split
@@ -56,14 +63,15 @@ FEATURE_SETS = {            # name suffix, load_data(drop_ip_port=...)
 }
 
 
-def run(model_name, granularity, X, y, max_train=None, log=True):
+def run(model_name, granularity, split_kind, X, y, max_train=None, log=True):
     """Train on the split's train indices, score on its test indices, log and save.
 
     X: int8 matrix (n_samples x n_features); y: labels, same row order.
-    Returns {"seconds", "metrics"}. With max_train, trains on a seeded random subsample
-    of the train indices; the row's notes say so. log=False skips logging and saving.
+    Returns {"seconds", "scored"} where scored is a list of (name, metrics, note). With
+    max_train, trains on a seeded random subsample of the train indices; the row's notes
+    say so. log=False skips logging and saving.
     """
-    s = load_split(granularity)
+    s = load_split(granularity, split_kind)
     train = s.train
     if max_train is not None and max_train < len(train):
         train = np.sort(np.random.default_rng(SEED).choice(train, max_train, replace=False))
@@ -73,19 +81,27 @@ def run(model_name, granularity, X, y, max_train=None, log=True):
     y_pred = model.predict(X[s.test])
     seconds = time.time() - start
 
+    base = f"trained on {len(train)} of {len(s.train)} train rows"
     metrics = evaluate(y[s.test], y_pred)
+    scored = [(model_name, metrics, f"{len(metrics['labels'])} classes scored; {base}")]
+    if split_kind == "random":
+        # Same predictions, restricted to the classes the session split can score.
+        eval_classes = load_split(granularity, "session").eval_classes
+        matched = evaluate(y[s.test], y_pred, labels=eval_classes)
+        scored.append((f"{model_name}_matched", matched,
+                       f"random split restricted to the {len(eval_classes)} session eval classes; {base}"))
     if log:
-        notes = f"{len(metrics['labels'])} classes scored; trained on {len(train)} of {len(s.train)} train rows"
-        log_result(model_name, granularity, "random", metrics["balanced_acc"], metrics["macro_f1"],
-                   seconds, notes)
-        save_predictions(model_name, granularity, "random", s.test, y[s.test], y_pred)
-    return {"seconds": seconds, "metrics": metrics}
+        for name, m, note in scored:
+            log_result(name, granularity, split_kind, m["balanced_acc"], m["macro_f1"], seconds, note)
+        save_predictions(model_name, granularity, split_kind, s.test, y[s.test], y_pred)
+    return {"seconds": seconds, "scored": scored}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--models", nargs="+", default=["majority", "rf"])
     parser.add_argument("--granularities", nargs="+", default=list(GRANULARITIES))
+    parser.add_argument("--splits", nargs="+", default=list(SPLIT_TYPES))
     parser.add_argument("--max-train", type=int, default=None,
                         help="train on a seeded subsample of this many train samples")
     parser.add_argument("--features", choices=list(FEATURE_SETS), default="default",
@@ -102,11 +118,13 @@ def main():
             X = X[[c for c in X.columns if int(c.split("_")[0][1:]) < args.n_packets]]
             suffix += f"_p{args.n_packets}"
         X = X.to_numpy()                      # int8; the models see bits in {-1, 0, 1}
-        for model_name in args.models:
-            out = run(model_name + suffix, gran, X, y, args.max_train, log=not args.no_log)
-            m = out["metrics"]
-            print(f"{model_name:<9} {gran:>2}-class BA {m['balanced_acc']:.3f}  "
-                  f"macro-F1 {m['macro_f1']:.3f}  ({out['seconds']:.0f}s)")
+        for split_kind in args.splits:
+            for model_name in args.models:
+                out = run(model_name + suffix, gran, split_kind, X, y, args.max_train,
+                          log=not args.no_log)
+                for name, m, note in out["scored"]:
+                    print(f"{name:<18} {gran:>2}-class {split_kind:<8} BA {m['balanced_acc']:.3f}  "
+                          f"macro-F1 {m['macro_f1']:.3f}  ({out['seconds']:.0f}s)")
         del X
 
 
