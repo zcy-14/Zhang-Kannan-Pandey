@@ -50,14 +50,14 @@ Each step has a **goal**, **instructions**, and **done when** (a check you can v
 **Done when:** a table of class counts per granularity exists, and you can state in one sentence what one sample is.
 
 ### Step 1.3: Decide the session definition ⚠️ critical
-**Goal:** a leakage-proof group id for every sample.
-1. Inspect what metadata you have per sample: capture file name, timestamps, 5-tuple (src/dst IP, ports, protocol), user or host.
-2. Pick the strictest definition the data supports and still leaves enough groups in each class. Candidates, from loosest to strictest: (a) 5-tuple flow, (b) capture file, (c) capture file + time window, (d) host.
-3. For each candidate, compute the number of groups per class. A class with fewer than ~4 groups cannot be split cleanly, so note which classes are problematic.
-4. Choose one primary definition (and optionally a stricter second one as a robustness check). Write the rationale down.
-5. Create the `groups` array: one group id per sample, saved alongside the labels.
+**Goal:** hold out related samples together using a meaningful session or capture identifier.
+1. Confirm what one dataset row represents (for example, one flow) and inspect the supplied metadata for a session ID, capture/recording ID, or another identifier that links multiple samples from the same collection session.
+2. Use that supplied session or capture identifier as the group when it represents a shared collection session. Do not use a flow's 5-tuple as a fallback: if one row is already one flow, its 5-tuple identifies the sample rather than the session and can make the split effectively random.
+3. Before splitting, count distinct groups overall and per class, and check how many samples each group contains. If the proposed identifier creates mostly one-sample groups or does not represent shared collection sessions, do not describe the resulting split as session-level.
+4. If the dataset has no defensible session identifier, state that limitation and report that a session-level split cannot be constructed from the available metadata. Do not manufacture group IDs. If capture IDs are available but only approximate sessions, use them only with that limitation clearly explained.
+5. Save one group ID per sample alongside the labels, and document the chosen identifier, why it is a reasonable proxy for a session, and per-class group counts.
 
-**Done when:** every sample has a group id, and the README states the definition plus the per-class group counts.
+**Done when:** the group definition is supported by dataset metadata, its suitability is checked and documented, and the session split can assert that no group appears in both train and test. If the metadata cannot support this, the limitation is explicitly reported instead of presenting a flow-level split as session-level.
 
 ### Step 1.4: Extract nPrint features
 **Goal:** the feature matrix X.
@@ -182,12 +182,21 @@ Suggested outline:
 8. Acknowledgments: collaborators, other teams, outside sources, AI tools used
 
 ### Step 5.3: One-click reproducibility
-1. Build `notebook.ipynb` that goes: load data → splits → models → table and figures. Cache long runs (AutoGluon) with clear "load saved results" cells, and say how to re-run them fully.
-2. Fresh clone, fresh environment, **Restart Kernel and Run All**. Do this on a machine of someone who did not write the code.
-3. Make sure every data file is included or linked with exact download instructions.
-4. Clean-up: remove dead cells, add headers, make sure the README says the entry point.
+1. Build the project notebook as the clear entry point. Start with a title and short plain-language summary of the research question and headline comparison. Add a "How to run" section near the top that gives the environment setup, exact data location/download instructions, and the expected run path.
+2. Organize the notebook into reader-facing sections in this order:
+   - **Question and project overview:** why application identification matters, what you are testing, and the main comparison.
+   - **Dataset and sample definition:** data source, what one row/sample represents, the three label granularities, and any relevant class imbalance.
+   - **Experimental setup:** nPrint representation and excluded fields, metrics, random split, and the session/capture split definition. Explain any limitation if the dataset metadata cannot support a genuine session-level split.
+   - **Load and validate data:** paths/configuration, loading, shape and label checks, class counts, and group checks.
+   - **Baselines and models:** majority baseline and random forest as the core models; AutoGluon runs and their time limits as the planned extension.
+   - **Results and interpretation:** a consolidated table first, then plots and relevant per-class results, each followed by a short explanation of what it shows.
+   - **Conclusion and limitations:** answer the research question without overstating results, and note constraints such as split feasibility or time-boxed runs.
+   - **Reproducibility and acknowledgments:** where outputs/data live, how to rerun expensive work, team contributions, outside sources, and AI tools used.
+3. For each major section, use a short Markdown cell to state its purpose and method before the code. Keep code cells focused on one coherent task, runnable in notebook order, and followed by a Markdown cell interpreting important output. Use section headings, readable tables, labeled figures, and concise captions; avoid unexplained output dumps and long blocks of prose.
+4. Use repository-relative paths and shared configuration rather than machine-specific paths. Make loading and validation fail with a clear message when required data is missing or malformed. Keep the notebook understandable from its Markdown and saved results, while ensuring the documented execution path genuinely reproduces the reported results. Explain how any cached or time-boxed AutoGluon results are produced and refreshed.
+5. Remove dead cells, stale or misleading outputs, and exploratory leftovers. Run **Restart Kernel and Run All** from a fresh environment, then have a teammate who did not write the notebook verify the instructions and results.
 
-**Done when:** a person who didn't write the code runs it end to end with no edits.
+**Done when:** a reader can understand the question, follow the notebook's sections from setup through conclusions, and reproduce the reported tables and figures from a fresh environment using the documented run path.
 
 ### Step 5.4: Presentation
 Reuse the core table, the gap plot and one confusion matrix. Prepare a 1-sentence answer to "is the benchmark inflated?".
