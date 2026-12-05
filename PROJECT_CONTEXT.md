@@ -102,7 +102,8 @@ Roles follow the proposal. Everyone shares the README, report and presentation, 
 - Own the modeling section of the report.
 
 ### Shared
-- Lit review paragraph (split: Chengyue writes nPrint/netML background, Diya writes leakage/evaluation papers, Anusha writes AutoGluon/baseline models).
+- Lit review paragraph (split: Chengyue writes nPrint/netML background, Diya writes leakage/evaluation papers, Anusha writes AutoGluon/baseline models). **Status:** a single draft paragraph exists in `report/lit_review.md` (nPrint, ISCX/Draper-Gil, netML, Arp et al., Zhao et al.). Only the nPrint paper was read in full; the other sources were seen as search-result abstracts only, so each team member should open the papers they own and confirm the claims before submitting (table at the bottom of that file).
+- Report draft: `report/report.md` (see Section 9). Sections 1 to 4 are written; results sections are templates.
 - Final notebook "run all" test, done by someone who did not write that section.
 - Report, acknowledgments (including AI tools used) and presentation.
 
@@ -122,13 +123,14 @@ project/
   notebook.ipynb         # end-to-end run
   src/ config.py pcapng.py features.py data.py          # done (Phase 1)
        download_data.py build_features.py inspect_dataset.py
-       splits.py metrics.py models.py                    # still to write
-  tests/test_phase1.py   # pytest tests/ (synthetic pcapng, no dataset needed)
+       splits.py metrics.py                              # done (Phase 2, Diya)
+       models.py                                         # still to write
+  tests/test_phase1.py test_phase2.py   # pytest tests/ (synthetic data, no dataset needed)
   data/                  # raw/ and features/ are git-ignored; see data/README.md
   splits/                # saved indices
   results/results.csv
-  figures/
-  report/
+  figures/               # class_counts.png exists; gap and importance plots to come
+  report/                # report.md (draft), lit_review.md (draft with source-check table)
 ```
 
 ## 9. Decisions
@@ -139,6 +141,8 @@ project/
 - **Session test set is small and covers only some classes:** the session test set is 3.4% of samples (5,397), not 25%, because most classes have 1 to 3 bursts of very uneven size. It can score 5 of 7, 11 of 18 and 16 of 31 classes (7-class `p2p` and `tor` are not scored; file-transfer has 0.9% in test; audio is 72% of the test samples). Report test size and per-class support next to every session-split number and call the scores noisy. The session-split gap is a lower bound on leakage, covering only classes with 2 or more bursts.
 - **Matched classes for the headline comparison:** score the random split on the session split's `eval_classes` (`evaluate(..., labels=split.eval_classes)`) so the gap compares the same classes, and also report the random split on all classes (the leaderboard-comparable number). The core table shows both.
 - **Features:** the raw pcaps had to be processed ourselves; we use our own nPrint-style bit layout (`src/features.py`), not the official `nprint` binary, and say so in the report.
+- **Report format and status (Step 5.2), 2026-12-05:** the report is a Markdown file, `report/report.md`, to be exported to PDF at the end (the proposal promised a PDF); the notebook is the code entry point. The draft has sections 1 to 4 (problem, related work, data and features, evaluation protocol) written from what we know, with the session proxy and its limits stated plainly. Sections 5 to 7 (results, ablations, discussion) are templates with `TODO` markers, plus team contributions, acknowledgments (including AI use) and references. Figure 1 (`figures/class_counts.png`, class sizes at 7, 18 and 31 classes on a log scale) is embedded; its plotting code should move into the notebook. The report's core table uses the layout from Section 4 plus the matched-classes column from the decision above, and compares the 7-class result with the paper's 76.1 (headers only), not 81.9.
+- **Lit review sources (Step 5.1), 2026-12-05:** the paragraph in `report/lit_review.md` cites Holland et al. (nPrint, CCS '21), Draper-Gil et al. (ICISSP '16), Barut et al. (netML, arXiv 2004.13006), Arp et al. (USENIX Security '22) and Zhao et al. (SIGCOMM '25). Two further preprints on ISCXVPN2016 and label provenance came up in the search and were left out because their authors and review status were not confirmed. Note that Zhao et al.'s warning is about splitting by packet instead of by flow, while the nPrint split is already by sample, so we cite them for the leakage principle and the baseline advice, not as a criticism of the nPrint split itself.
 
 ## 10. Open questions
 
@@ -149,6 +153,9 @@ project/
 - Session definition and packets per sample: see Section 9 (burst proxy; 10 packets).
 
 **Open:**
+- **Verify the cited papers (Draper-Gil, netML, Arp et al., Zhao et al.)** by opening them and checking the claims in `report/lit_review.md`; fix or drop any citation that does not hold up. Delete the "how much was read" section from that file before submitting.
+- **Fill in the report's results sections** (5 to 7) from `results/results.csv` once models have run, and have each member confirm their line in Team contributions and Acknowledgments.
+- **Report entry point:** replace the placeholder reproduction command in `report/report.md` once `notebook.ipynb` exists, and test it on a machine of someone who did not write the code.
 - Dataset license and terms (UNB ISCX VPN-nonVPN) are still to be read; the benchmark page says "Disallowed Features: None", so dropping IPs and ports is our choice, not a benchmark rule.
 - Which other teams use this dataset? Share the loader and split.
 - Does the compute budget allow AutoGluon on 31 classes? Decide after the 7-class timing.
