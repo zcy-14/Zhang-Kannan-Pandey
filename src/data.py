@@ -89,7 +89,7 @@ def capture_bursts(manifest, gap_seconds=600):
     return new_burst.cumsum().reindex(manifest.index).astype(str)
 
 
-def load_data(granularity, drop_ip_port=True, group_by=None):
+def load_data(granularity, drop_ip_port=True, group_by="burst"):
     """Return (X, y, groups) for one granularity.
 
     X: DataFrame of int8 nPrint bits (IP address and port bits removed unless
@@ -102,7 +102,7 @@ def load_data(granularity, drop_ip_port=True, group_by=None):
         raise ValueError(f"granularity must be one of {GRANULARITIES}, got {granularity!r}")
     if not (FEATURES_DIR / "X.npy").exists():
         raise FileNotFoundError(
-            f"{FEATURES_DIR} is empty. Run scripts/download_data.py, then scripts/build_features.py.")
+            f"{FEATURES_DIR} is empty. Run `python -m src.download_data`, then `python -m src.build_features`.")
     columns = json.loads((FEATURES_DIR / "columns.json").read_text())
     manifest = pd.read_csv(FEATURES_DIR / "manifest.csv", dtype=str)
     bits = np.load(FEATURES_DIR / "X.npy", mmap_mode="r")
