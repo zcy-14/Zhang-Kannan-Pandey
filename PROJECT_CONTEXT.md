@@ -7,6 +7,18 @@ Course: ML Systems. Proposal submitted; no resubmission needed.
 
 We reproduce the nPrint application-identification results on the netML VPN-nonVPN benchmark (pcapML leaderboard: 81.9 / 66.2 / 60.9 balanced accuracy at 7 / 18 / 31 classes). Our headline experiment is **random split vs. session-level split at all three granularities**, to test whether the published numbers are inflated by train/test leakage. If the gap is large, that is a finding about the benchmark. If it is small, that is reassuring and also worth reporting.
 
+## 1b. Findings from Phase 1 (data inspected 2026-12-05)
+
+Details are in [data/README.md](data/README.md). The ones that change the plan:
+
+- **The data is raw packets, not features.** `traffic.pcapng.gz` (57 MB) is a pcapML-labelled capture: 158,355 samples, 529,019 packets, median 2 packets per sample, 97% UDP. It is the "netML Non-VPN" set from the nPrint paper (Holland et al., CCS '21, arXiv 2008.02695, Table 1 and Sec. 5.4.1), recreated from the netML flow features, so counts and splits are close to but not identical with the original challenge. Our Drive file ID matches the link on the benchmark page.
+- **One combined label per sample.** Each packet comment is `sampleID,easylabel_mediumlabel_hardlabel` (format documented on the benchmark page), e.g. `p2p_torrent_torrent`. The 7-class label is the first part, the 18-class label the second (the application) and the 31-class label the third. The 18-class set merges across categories (e.g. `facebook` appears under chat, audio, video and tor), so it does not nest in the 7 classes. That matches the netML challenge design. Mapping: `labels_from_full` in `src/data.py`.
+- **Heavy imbalance.** Smallest classes have 5 samples (31 and 18 classes) and 109 (7 classes); the largest has 113,150 (7 classes). Balanced accuracy is essential.
+- **No session or capture identifier.** There is no metadata beyond the label. Timestamps exist (12 days, 2015-03-30 to 2015-06-05) but most classes come from very few capture bursts: with a 10-minute gap, 28 of 31 classes have 3 or fewer bursts, and 19 of 31 occur on a single day. Any split by session leaves many classes with one group. **This threatens the headline experiment and needs a team decision** (see Section 9).
+- **Paper settings we match.** IPv4 + TCP + UDP headers, 10 packets per sample (Table 1; the paper's example commands say 5), 75/25 random split, AutoGluon optimizing macro-F1. Published balanced accuracy: 18 classes 66.2, 31 classes 60.9 (headers only), 7 classes 76.1 headers only and 81.9 with 10 payload bytes per packet.
+- **The paper removes IP addresses only; ports stay in.** Our default drops both (instructor guidance). So the faithful reproduction drops IPs and keeps ports, and the IP/port ablation is no longer optional for a fair comparison. The loader's `drop_ip_port` flag currently drops or keeps both together; an IP-only option still has to be added.
+- **The comparison column in the paper** (67.3 / 42.1 / 34.9) is the netML leaderboard's balanced F1; 81.9 / 66.2 / 60.9 are nPrintML's own balanced accuracy.
+
 ## 2. Instructor feedback (what we must do)
 
 - Make random-vs-session split comparison the headline, at all three granularities.
@@ -27,13 +39,13 @@ We reproduce the nPrint application-identification results on the netML VPN-nonV
 
 ## 4. Experimental design
 
-**Data:** netML VPN-nonVPN (https://www.unb.ca/cic/datasets/vpn.html) with pcapML/nPrint labels at 7, 18 and 31 classes.
+**Data:** netML Non-VPN, pcapML version (`traffic.pcapng.gz`, see Section 1b), derived from ISCX VPN-nonVPN (https://www.unb.ca/cic/datasets/vpn.html), with labels at 7, 18 and 31 classes. Downloaded with `python -m src.download_data`; not stored in git.
 
-**Features:** nPrint bit-level packet representation (fixed number of packets per flow, padded). Drop IP address and port fields. Optional ablation: with vs. without them, to quantify the leak.
+**Features:** nPrint bit-level packet representation, our own implementation in `src/features.py` (not the official `nprint` binary; say so in the report): IPv4 480 bits, TCP 480, UDP 64, optional payload bytes, -1 for absent headers or packets, 10 packets per sample padded with -1. Full matrix 158,355 x 10,240 int8 (1.6 GB), 8,960 columns after dropping IP/port. Drop IP address and port fields by default. Run the ablation with ports kept, which is the paper's setup.
 
 **Splits (per granularity):**
 - *Random split:* the paper's 75/25 split (reproduces the published setup).
-- *Session split:* group by session and keep each session entirely in train or test (GroupShuffleSplit / GroupKFold). **Decide the session definition early** (5-tuple flow, source capture file or source host) and write it down. Use the same split files for every model.
+- *Session split:* group by session and keep each session entirely in train or test (GroupShuffleSplit / GroupKFold). **The session definition is unresolved**: the dataset supplies no session or capture ID, and a 5-tuple is not a session (one row is already one flow). Candidate: the capture-burst proxy (`load_data(..., group_by="burst")`: same-label samples separated by gaps of at most 10 minutes), which is inferred from timestamps and must be labelled as a proxy. Because most classes have 1 to 3 bursts, record the classes that end up only in train or only in test (Step 2.2) and report them. Use the same split files for every model.
 
 **Models (in priority order):**
 1. Majority-class baseline.
@@ -41,7 +53,7 @@ We reproduce the nPrint application-identification results on the netML VPN-nonV
 3. AutoGluon, 7-class first; then 18 and 31 with a fixed time limit.
 4. Stretch: k-NN, logistic regression.
 
-**Metrics:** balanced accuracy (primary) and macro-F1. Also per-class recall and a confusion matrix for the headline cases. Compare to the leaderboard's 81.9 / 66.2 / 60.9.
+**Metrics:** balanced accuracy (primary) and macro-F1. Also per-class recall and a confusion matrix for the headline cases. Compare to the published 81.9 / 66.2 / 60.9. For a like-for-like comparison, the 7-class 81.9 needs 10 payload bytes per packet (`PAYLOAD_BYTES = 10`); with headers only the published value is 76.1.
 
 **Core results table (the report's centerpiece):**
 
@@ -96,7 +108,7 @@ Roles follow the proposal. Everyone shares the README, report and presentation, 
 
 ## 7. Interfaces between us (agree on these first)
 
-- **Data contract:** `load_data(granularity)` returns `X` (numpy/pandas, no IP/port), `y`, `groups` (session id). Chengyue owns it.
+- **Data contract:** `load_data(granularity, drop_ip_port=True, group_by=None)` returns `X` (pandas DataFrame of int8 bits, no IP/port by default), `y` (Series of labels), `groups`. `groups` is `None` by default because the dataset has no session ID; `group_by="burst"` returns the capture-burst proxy. Chengyue owns it. Row order matches `data/features/manifest.csv`, which also holds `sample_id`, all three labels, `n_packets` and `start_time`.
 - **Split contract:** `splits/{granularity}_{random|session}.npz` with train and test indices. Diya owns it.
 - **Results contract:** every model writes one row to `results/results.csv` with columns `model, granularity, split, balanced_acc, macro_f1, seconds`. Diya's plotting reads only this file.
 - Seeds fixed (`SEED = 0`) everywhere.
@@ -108,7 +120,11 @@ project/
   README.md              # how to run, one entry point
   PROJECT_CONTEXT.md     # this file
   notebook.ipynb         # end-to-end run
-  src/ data.py splits.py metrics.py models.py
+  src/ config.py pcapng.py features.py data.py          # done (Phase 1)
+       download_data.py build_features.py inspect_dataset.py
+       splits.py metrics.py models.py                    # still to write
+  tests/test_phase1.py   # pytest tests/ (synthetic pcapng, no dataset needed)
+  data/                  # raw/ and features/ are git-ignored; see data/README.md
   splits/                # saved indices
   results/results.csv
   figures/
@@ -117,7 +133,14 @@ project/
 
 ## 9. Open questions
 
-- Session definition (5-tuple flow vs. capture file vs. host)? Determine from what the dataset exposes.
-- Do the netML features come precomputed or must we run nPrint on the pcaps ourselves? This affects Week 1 scope.
+**Resolved in Phase 1:**
+- Features are not precomputed: the data is raw pcapML packets, so we extract the nPrint bits ourselves (20 seconds for the full set).
+- The 7, 18 and 31-class labels are the three parts of one `easy_medium_hard` string (rules in Section 1b, documented on the benchmark page).
+- The Drive file ID matches the benchmark page's link, so we have the intended file.
+
+**Open:**
+- **Session definition (blocking Step 2.2).** The data has no session ID. Options: use the capture-burst proxy and report which classes cannot be split; use a different gap threshold; or report that a session-level split is not supported by the supplied metadata. Consider asking the instructor. Do not use the 5-tuple.
+- Packets per sample for modeling. The paper's table says 10, but 82% of samples have 2 or fewer packets, so most columns are padding and the 1.6 GB matrix is heavy for a laptop. Decide whether to use fewer packets or subsample.
+- Dataset license and terms (UNB ISCX VPN-nonVPN) are still to be read; the benchmark page says "Disallowed Features: None", so dropping IPs and ports is our choice, not a benchmark rule.
 - Which other teams use this dataset? Share the loader and split.
 - Does the compute budget allow AutoGluon on 31 classes? Decide after the 7-class timing.

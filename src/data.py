@@ -20,18 +20,17 @@ from src.pcapng import group_by_sample
 FEATURES_DIR = DATA_DIR / "features"
 
 def labels_from_full(label):
-    """Derive the 7 / 18 / 31-class labels from the file's single label.
+    """Split the file's single label into the 7 / 18 / 31-class labels.
 
-    The capture stores one label per sample, ``category_app_subtype`` (for
-    example ``p2p_torrent_torrent``, 31 distinct values). We take the 31-class
-    label as the whole string, the 7-class label as the first part (7 values)
-    and the 18-class label as the middle part (18 values). The counts match the
-    benchmark's 7 / 18 / 31, but this mapping is INFERRED, not documented: the
-    middle part merges e.g. tor_facebook with chat_facebook, so 18 -> 7 does not
-    nest. Confirm against the benchmark page before trusting the 7 and 18 results.
+    The benchmark page documents the comment format as
+    ``sampleID,easylabel_mediumlabel_hardlabel``, e.g. ``p2p_torrent_torrent``.
+    Easy (7 classes) is the first part, medium (18) the second, hard (31) the
+    third. The medium labels are applications, so one application can sit under
+    several easy labels (facebook under chat, audio, video and tor) and 18 -> 7
+    does not nest; that is how the benchmark defines them.
     """
-    category, app, _ = label.split("_", 2)
-    return {"7": category, "18": app, "31": label}
+    easy, medium, hard = label.split("_", 2)
+    return {"7": easy, "18": medium, "31": hard}
 
 
 def _parse_sample(fields, group_key):

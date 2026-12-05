@@ -6,8 +6,8 @@ scripts below.
 ## Source
 
 - File used: `traffic.pcapng.gz` (57 MB), from the Google Drive link set as
-  `DATA_URL` in `src/download_data.py`. **TODO:** confirm the file ID matches the
-  link on the benchmark page.
+  `DATA_URL` in `src/download_data.py`. The file ID matches the link on the
+  benchmark page.
 - Benchmark page: https://nprint.github.io/benchmarks/application_identification/netml_vpn-nonvpn.html
 - Paper that uses it: Holland et al., "New Directions in Automated Traffic
   Analysis", CCS '21 (arXiv 2008.02695), Table 1 and Section 5.4.1, "netML Non-VPN".
@@ -16,7 +16,7 @@ scripts below.
   recreated the raw packets with the netML authors' help. Their counts match the
   original "in the vast majority of cases", and the train/test split is not the
   original challenge's.
-- License/terms: **TODO**. Download date: 2026-12-05.
+- License/terms: see "Still open" below. Download date: 2026-12-05.
 
 ## How to get and build the data
 
@@ -36,26 +36,28 @@ Then `from src.data import load_data`; `X, y, groups = load_data("7")`.
 - 158,355 samples, 529,019 packets. Median 2 packets per sample, maximum 100;
   82% of samples have 2 or fewer packets and 2.8% have 10 or more.
 - 97% of samples are UDP (first packet), 3% TCP.
-- Each packet's pcapng comment is `sample_id,label` with one label
-  `category_app_subtype` (31 distinct values), for example `p2p_torrent_torrent`.
+- Each packet's pcapng comment is `sampleID,easylabel_mediumlabel_hardlabel`
+  (the format given on the benchmark page), for example `p2p_torrent_torrent`:
+  one string holding the easy, medium and hard labels.
 - Timestamps store epoch seconds in the high word and microseconds in the low
   word (not a 64-bit tick count). `src/pcapng.py` reads them that way.
   Traffic spans 12 days, 2015-03-30 to 2015-06-05.
 
 ### Labels
 
-| Granularity | Rule in `labels_from_full` | Classes | Samples per class |
+| Granularity | Part of `easy_medium_hard` | Classes | Samples per class |
 |---|---|---|---|
-| 7 (easy) | first part of the label | 7 | 109 to 113,150 |
-| 18 (medium) | middle part (the application) | 18 | 5 to 55,618 |
-| 31 (hard) | the full label | 31 | 5 to 45,588 |
+| 7 (easy) | first | 7 | 109 to 113,150 |
+| 18 (medium) | second (the application) | 18 | 5 to 55,618 |
+| 31 (hard) | third | 31 | 5 to 45,588 |
 
-The 7-class set matches the netML challenge (audio, chat, email, file transfer,
-tor, video, P2P) and the 18-class set is by application (aim, facebook,
-hangouts, skype, youtube, ...), so it merges across categories and does not nest
-inside the 7 classes. That is by design, not a bug. The mapping is still
-inferred from the label strings; the exact definitions are not printed on the
-benchmark page we could read.
+This follows the benchmark page's documented comment format (`labels_from_full`
+in `src/data.py`). The 7-class set matches the netML challenge (audio, chat,
+email, file transfer, tor, video, P2P). The 18-class set is by application (aim,
+facebook, hangouts, skype, youtube, ...), so it merges across categories and
+does not nest inside the 7 classes. That is by design, not a bug. The 31 third
+parts map one-to-one onto the full label strings, so the partition is the same
+either way.
 
 ### Session identifier (Step 1.3)
 
@@ -94,9 +96,14 @@ after dropping IP/port.
 
 ## Still open
 
-1. Confirm the Drive file ID matches the benchmark page's link.
-2. Decide the session definition (above).
-3. Decide packets per sample for modeling. With 10 packets most columns are
+1. Decide the session definition (above).
+2. Decide packets per sample for modeling. With 10 packets most columns are
    padding; fewer packets or a subsample is much lighter on a laptop.
-4. The published numbers are nPrintML balanced accuracy. The comparison column in
-   the paper (67.3 / 42.1 / 34.9) is the netML leaderboard's balanced F1.
+3. Dataset license: the benchmark site is Apache 2.0, but the data comes from
+   UNB's ISCX VPN-nonVPN. Read their terms, and cite the netML paper (Barut et
+   al., arXiv 2004.13006) and the nPrint paper (Holland et al., CCS '21).
+
+The benchmark page lists "Disallowed Features: None", so dropping IPs and ports
+is our choice (instructor guidance), not a benchmark rule. The published numbers
+are nPrintML balanced accuracy; the paper's comparison column (67.3 / 42.1 /
+34.9) is the netML leaderboard's balanced F1.
