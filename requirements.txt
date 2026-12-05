@@ -7,4 +7,5 @@ pyarrow
 autogluon.tabular
 jupyter
 pytest
+gdown
 # Pin versions (pip freeze for these packages) once the pipeline works.

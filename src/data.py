@@ -1,0 +1,120 @@
+"""Feature building and the shared loader: ``load_data(granularity)`` -> X, y, groups.
+
+Layout of the cached features (all under data/features/, git-ignored):
+    X.npy            int8, shape (n_samples, n_features), values -1/0/1
+    columns.json     feature names, same order as the columns of X
+    manifest.csv     one row per sample: sample_id, label_7, label_18, label_31,
+                     group (empty if no session identifier was chosen), n_packets,
+                     start_time (epoch seconds of the sample's first packet)
+"""
+import json
+import warnings
+
+import numpy as np
+import pandas as pd
+
+from src import features
+from src.config import DATA_DIR, GRANULARITIES
+from src.pcapng import group_by_sample
+
+FEATURES_DIR = DATA_DIR / "features"
+
+def labels_from_full(label):
+    """Derive the 7 / 18 / 31-class labels from the file's single label.
+
+    The capture stores one label per sample, ``category_app_subtype`` (for
+    example ``p2p_torrent_torrent``, 31 distinct values). We take the 31-class
+    label as the whole string, the 7-class label as the first part (7 values)
+    and the 18-class label as the middle part (18 values). The counts match the
+    benchmark's 7 / 18 / 31, but this mapping is INFERRED, not documented: the
+    middle part merges e.g. tor_facebook with chat_facebook, so 18 -> 7 does not
+    nest. Confirm against the benchmark page before trusting the 7 and 18 results.
+    """
+    category, app, _ = label.split("_", 2)
+    return {"7": category, "18": app, "31": label}
+
+
+def _parse_sample(fields, group_key):
+    """Split a comment's fields into (labels by granularity, group id or None)."""
+    labels = labels_from_full(fields[0])
+    group = None
+    if group_key:
+        extras = dict(f.split("=", 1) for f in fields if "=" in f)
+        group = extras.get(group_key)
+    return labels, group
+
+
+def build_features(pcapng_path, group_key=None, max_samples=None,
+                   n_packets=features.N_PACKETS, payload_bytes=features.PAYLOAD_BYTES):
+    """Read a pcapML capture and write X.npy, columns.json and manifest.csv to data/features/.
+
+    group_key: name of a ``key=value`` field in the packet comments to use as the
+    session group (see scripts/inspect_dataset.py for which keys exist). None means
+    the manifest has no group column and load_data returns groups=None.
+    """
+    FEATURES_DIR.mkdir(parents=True, exist_ok=True)
+    samples = list(group_by_sample(pcapng_path).items())
+    if max_samples is not None:
+        samples = samples[:max_samples]
+    columns = features.feature_columns(n_packets, payload_bytes)
+    # Write straight to disk: the full matrix is over 1 GB and should not be held twice in memory.
+    X = np.lib.format.open_memmap(FEATURES_DIR / "X.npy", mode="w+", dtype=np.int8,
+                                  shape=(len(samples), len(columns)))
+    rows = []
+    for i, (sample_id, (fields, packets)) in enumerate(samples):
+        labels, group = _parse_sample(fields, group_key)
+        rows.append({"sample_id": sample_id, "label_7": labels["7"], "label_18": labels["18"],
+                     "label_31": labels["31"], "group": group, "n_packets": len(packets),
+                     "start_time": packets[0].timestamp})
+        X[i] = features.sample_bits(packets, n_packets, payload_bytes)
+    X.flush()
+    (FEATURES_DIR / "columns.json").write_text(json.dumps(columns))
+    pd.DataFrame(rows).to_csv(FEATURES_DIR / "manifest.csv", index=False)
+    return X.shape
+
+
+def capture_bursts(manifest, gap_seconds=600):
+    """PROXY for capture sessions: ids of bursts of same-label samples close in time.
+
+    The dataset supplies no session or capture identifier. Samples of one
+    31-class label are sorted by start time and a new burst starts after a gap
+    longer than `gap_seconds` (default 10 minutes). Different labels never share
+    a burst. This is inferred from timestamps, so it only approximates the
+    original capture files; say so wherever it is used. In this dataset most
+    classes come from only 1 to 4 bursts, so a split by burst leaves many
+    classes with a single group.
+    """
+    m = manifest.assign(t=manifest["start_time"].astype(float)).sort_values(["label_31", "t"])
+    new_burst = (m["label_31"] != m["label_31"].shift()) | (m["t"].diff() > gap_seconds)
+    return new_burst.cumsum().reindex(manifest.index).astype(str)
+
+
+def load_data(granularity, drop_ip_port=True, group_by=None):
+    """Return (X, y, groups) for one granularity.
+
+    X: DataFrame of int8 nPrint bits (IP address and port bits removed unless
+       drop_ip_port=False). y: Series of class labels. groups: None by default
+       because the dataset has no session identifier (Step 1.3). With
+       group_by="burst" it is the capture-burst proxy from capture_bursts().
+    """
+    granularity = str(granularity)
+    if granularity not in GRANULARITIES:
+        raise ValueError(f"granularity must be one of {GRANULARITIES}, got {granularity!r}")
+    if not (FEATURES_DIR / "X.npy").exists():
+        raise FileNotFoundError(
+            f"{FEATURES_DIR} is empty. Run scripts/download_data.py, then scripts/build_features.py.")
+    columns = json.loads((FEATURES_DIR / "columns.json").read_text())
+    manifest = pd.read_csv(FEATURES_DIR / "manifest.csv", dtype=str)
+    bits = np.load(FEATURES_DIR / "X.npy", mmap_mode="r")
+    keep = ~features.ip_port_mask(columns) if drop_ip_port else np.ones(len(columns), bool)
+    X = pd.DataFrame(np.asarray(bits[:, keep]), columns=[c for c, k in zip(columns, keep) if k])
+    y = manifest[f"label_{granularity}"]
+    if group_by == "burst":
+        return X, y, capture_bursts(manifest)
+    if group_by is not None:
+        raise ValueError(f"group_by must be None or 'burst', got {group_by!r}")
+    if manifest["group"].isna().all():
+        warnings.warn("No session identifier in the manifest: groups=None, "
+                      "so a session-level split cannot be built.", stacklevel=2)
+        return X, y, None
+    return X, y, manifest["group"]
