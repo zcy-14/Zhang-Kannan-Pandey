@@ -36,4 +36,5 @@ each of us is responsible for being able to explain the parts of the code we own
 - **Anusha Pandey:** used Claude Code for the analysis code (`src/analysis.py`,
   `src/importance.py`, the 1-NN model), the figures, the notebook and drafts of report
   sections 4.4 to 7.
-- **Diya Kannan:** TODO: say which AI tools you used and for what, or that you used none.
+- **Diya Kannan:** used AI tools to help write code for the repository setup, splits,
+  baselines and AutoGluon experiments. I reviewed the code and can explain it.

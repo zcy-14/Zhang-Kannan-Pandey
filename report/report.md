@@ -166,7 +166,7 @@ Without the identifier fields, the random-split score falls by 10 to 16 points o
 | Identifier fields also dropped | 53.9 / 48.7 / 42.4 | 48.5 / 46.4 / 35.6 | 34.1 / 51.6 / 27.3 |
 | IPs and ports dropped, 10 packets | 65.2 / 61.4 / 58.3 | 68.4 / 73.2 / 69.5 | 34.0 / 42.9 / 15.7 |
 
-Keeping ports, as the paper does, changes nothing (−1.6 to +1.2 points on either split). Keeping IP addresses as well adds 6 to 12 points on the random split (8 to 15 on matched classes) but only 0 to 2 on the session split. IP addresses are worth a lot when the test samples come from the same captures as the training samples and almost nothing otherwise: the model uses them to recognize hosts, not applications. This supports dropping them, as the instructor recommended and as the paper did. These are single runs; the intervals in Table 2 are 1 to 3 points wide on either side, so differences of a point or two are within noise.
+Keeping ports, as the paper does, changes nothing (−1.6 to +1.2 points on either split). Keeping IP addresses as well adds 6 to 12 points on the random split (8 to 15 on matched classes) but only 0 to 2 on the session split. IP addresses are worth a lot when the test samples come from the same captures as the training samples and almost nothing otherwise: the model uses them to recognize hosts, not applications. This supports dropping them, as the instructor recommended and as the paper did. These are single runs; the intervals in Table A1 (Appendix B) are 1 to 3 points wide on either side, so differences of a point or two are within noise.
 
 ### 6.5 Packets per sample
 
@@ -219,10 +219,10 @@ Our roles shifted a little from the plan in the proposal as work moved between u
 
 <!-- Keep this in sync with ACKNOWLEDGMENTS.md. -->
 
-- **Data and code we built on:** the pcapML version of netML Non-VPN from the nPrint benchmarks page; the ISCX VPN-nonVPN dataset (University of New Brunswick); the netML challenge. We have not yet read the dataset's terms of use (see `data/README.md`).
+- **Data and code we built on:** the pcapML version of netML Non-VPN from the nPrint benchmarks page; the ISCX VPN-nonVPN dataset (University of New Brunswick); the netML challenge. UNB asks that any use of its datasets cite the dataset and its paper (see `data/README.md`); we cite both.
 - **Papers:** the references below.
 - **Instructor and other teams:** the instructor's feedback on our proposal shaped the main experiment. We did not coordinate with other teams.
-- **AI tools:** Claude (Anthropic) was used to scaffold the repository, write and test the data pipeline (pcapML reader, nPrint feature extraction, loader, tests), draft the related-work paragraph and the first outline of this report, and summarize the nPrint paper. Anusha used Claude Code for the analysis code (`src/analysis.py`, `src/importance.py`, the 1-NN model), the figures, the notebook and drafts of report sections 4.4 to 7. We ran and checked what it produced. TODO (Diya): say which AI tools you used and for what, or that you used none.
+- **AI tools:** Claude (Anthropic) was used to scaffold the repository, write and test the data pipeline (pcapML reader, nPrint feature extraction, loader, tests), draft the related-work paragraph and the first outline of this report, and summarize the nPrint paper. Anusha used Claude Code for the analysis code (`src/analysis.py`, `src/importance.py`, the 1-NN model), the figures, the notebook and drafts of report sections 4.4 to 7. Diya used AI tools to help write code for the setup, splits, baselines and AutoGluon experiments. We ran and checked what the tools produced, and each of us can explain the code we own.
 
 ## References
 
