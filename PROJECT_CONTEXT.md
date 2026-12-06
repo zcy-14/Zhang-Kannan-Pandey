@@ -124,7 +124,7 @@ project/
   src/ config.py pcapng.py features.py data.py          # done (Phase 1)
        download_data.py build_features.py inspect_dataset.py
        splits.py metrics.py                              # done (Phase 2, Diya; random and session)
-       models.py autogluon_models.py                     # majority + rf done (Phase 3); AutoGluon runner untested
+       models.py autogluon_models.py                     # Phase 3: majority, rf, AutoGluon all run (7/18/31, both splits)
   tests/test_phase1.py test_phase2.py   # pytest tests/ (synthetic data, no dataset needed)
   data/                  # raw/ and features/ are git-ignored; see data/README.md
   splits/                # saved indices
@@ -147,6 +147,40 @@ project/
 - **Report format and status (Step 5.2), 2026-12-05:** the report is a Markdown file, `report/report.md`, to be exported to PDF at the end (the proposal promised a PDF); the notebook is the code entry point. The draft has sections 1 to 4 (problem, related work, data and features, evaluation protocol) written from what we know, with the session proxy and its limits stated plainly. Sections 5 to 7 (results, ablations, discussion) are templates with `TODO` markers, plus team contributions, acknowledgments (including AI use) and references. Figure 1 (`figures/class_counts.png`, class sizes at 7, 18 and 31 classes on a log scale) is embedded; its plotting code should move into the notebook. The report's core table uses the layout from Section 4 plus the matched-classes column from the decision above, and compares the 7-class result with the paper's 76.1 (headers only), not 81.9.
 - **Lit review sources (Step 5.1), 2026-12-05:** the paragraph in `report/lit_review.md` cites Holland et al. (nPrint, CCS '21), Draper-Gil et al. (ICISSP '16), Barut et al. (netML, arXiv 2004.13006), Arp et al. (USENIX Security '22) and Zhao et al. (SIGCOMM '25). Two further preprints on ISCXVPN2016 and label provenance came up in the search and were left out because their authors and review status were not confirmed. Note that Zhao et al.'s warning is about splitting by packet instead of by flow, while the nPrint split is already by sample, so we cite them for the leakage principle and the baseline advice, not as a criticism of the nPrint split itself.
 
+## 9b. Phase 3 modelling: process and results (2026-12-05)
+
+**Process, in order.**
+1. Baselines: majority class (score is 1/k by construction) and random forest (`src/models.py`; 200 trees, `class_weight="balanced"`, seed 0).
+2. The full random forest (118,766 x 8,960 int8 on the random split) stalled: memory use pushed the laptop into swap (about 9 to 10 GB), on the random split as well as the session split, so the split was not the cause. Fixes, both logged with a note in `results.csv`: train on a 40,000-row subsample (`--max-train 40000`), or keep only the first 4 packets (3,584 columns, `--n-packets 4`, logged as `rf_p4`) and train on every training row. The 4-packet columns are the main comparison, since most samples have 2 packets or fewer.
+3. IP/port ablation, random split, 40,000-row subsample: ports kept (the paper's setup, `rf_ports`) and IPs and ports kept (`rf_ip_port`). Keeping IPs and ports raises 7-class balanced accuracy from 0.444 to 0.520, which is the size of the host leak.
+4. AutoGluon (`src/autogluon_models.py`, version 1.6.3 with the lightgbm, catboost, xgboost and fastai extras): `medium_quality`, `eval_metric="balanced_accuracy"`, 20-minute limit per run, first 4 packets, trained on the split's train indices, test set scored once. The validation set is a random 25% of the train rows (decision in Section 9). Runs were launched in the background (`nohup`), 7-class first, then 18 and 31 with the same limit. Leaderboards are in `results/autogluon/leaderboard_p4_{gran}_{split}.csv`; saved predictors (2 GB) are git-ignored; test predictions are in `results/predictions/` (untracked).
+5. Tests: 30 pass (`pytest tests/`), including the leakage check on the real split files.
+
+**Results** (balanced accuracy; matched = the random split scored on the classes the session split can score; seed 0, one run each; all use IPs dropped and ports dropped, 4 packets, full training set).
+
+| Model | Classes | Random, all classes | Random, matched | Session | Gap (matched minus session) |
+|---|---|---|---|---|---|
+| majority | 7 / 18 / 31 | .143 / .056 / .032 | .200 / .091 / .062 | .200 / .091 / .062 | 0 |
+| rf_p4 | 7 | .503 | .566 (5 classes) | .284 | .282 |
+| rf_p4 | 18 | .541 | .662 (11 classes) | .435 | .227 |
+| rf_p4 | 31 | .501 | .605 (16 classes) | .127 | .478 |
+| autogluon_p4 | 7 | .716 | .799 (5 classes) | .276 | .523 |
+| autogluon_p4 | 18 | .640 | .762 (11 classes) | .393 | .369 |
+| autogluon_p4 | 31 | .562 | .702 (16 classes) | .180 | .522 |
+| leaderboard (headers, 10 packets, IPs dropped, ports kept) | 7 / 18 / 31 | 81.9 (with payload; 76.1 without) / 66.2 / 60.9 | | | |
+
+Macro-F1 is in `results/results.csv`. AutoGluon macro-F1: random .749 / .674 / .542, session .158 / .295 / .104. Run times: 1202 to 1521 s per AutoGluon run (the random 7-class run took longest, with about 5 minutes of overhead after the limit).
+
+**What the results say.**
+- The random-vs-session gap on matched classes is large at every granularity and for both models (0.23 to 0.52). The gap is the headline finding. Caveat: it mixes leakage between neighbouring samples with a shift in capture period, the session test set is only 3.4% of samples, and it is one seed, so the size of the gap is noisy.
+- A stronger model does not help on the session split: AutoGluon is far better than the random forest on the random split (7-class .716 vs .503), but on the session split the two end up close (.276 vs .284 at 7 classes; .180 vs .127 at 31). This points to the random split's score coming from nearby samples, not from features that carry over.
+- On the random split, AutoGluon at 4 packets with no IPs or ports comes close to the paper's numbers (7-class .716 vs the paper's 76.1 without payload; 18-class .640 vs 66.2; 31-class .562 vs 60.9). Remaining differences: 4 instead of 10 packets, ports dropped (the paper keeps them), our own feature code and split, and a 20-minute time limit.
+
+**Caveats to state in the report.**
+- AutoGluon skipped some models because of memory (the swap was nearly full): `RandomForestGini` and `RandomForestEntr` in both 7-class runs, and random forest and extra-trees variants in some of the 18 and 31-class runs (the log shows 4 skips each for the random forest models and 3 each for the extra-trees models across the 18 and 31-class runs; per-run model sets are in the leaderboard CSVs and have not been compared). The best model was the weighted ensemble every time.
+- The session split's AutoGluon model selection is somewhat optimistic (random validation hold-out).
+- Random forest rows without `_p4` (`rf`, `rf_ports`, `rf_ip_port`) trained on a 40,000-row subsample and cover the random split only, so they do not compare with the `_p4` rows.
+
 ## 10. Open questions
 
 **Resolved:**
@@ -161,4 +195,5 @@ project/
 - **Report entry point:** replace the placeholder reproduction command in `report/report.md` once `notebook.ipynb` exists, and test it on a machine of someone who did not write the code.
 - Dataset license and terms (UNB ISCX VPN-nonVPN) are still to be read; the benchmark page says "Disallowed Features: None", so dropping IPs and ports is our choice, not a benchmark rule.
 - Which other teams use this dataset? Share the loader and split.
-- Does the compute budget allow AutoGluon on 31 classes? Decide after the 7-class timing.
+- ~~Does the compute budget allow AutoGluon on 31 classes?~~ Yes: with 4 packets and a 20-minute limit each run takes 20 to 25 minutes on the laptop (see Section 9b).
+- **Not yet run:** AutoGluon with all 10 packets (memory), ablations on the session split (ports, IP/port), several seeds, the official `nprint` binary check, k-NN or logistic regression.
