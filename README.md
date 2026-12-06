@@ -17,11 +17,21 @@ minutes) and loads saved results for AutoGluon, the 1-NN model and the ablations
 report is [report/report.md](report/report.md).
 
 ```bash
+git clone https://github.com/zcy-14/Zhang-Kannan-Pandey.git && cd Zhang-Kannan-Pandey
 python3.12 -m venv .venv && source .venv/bin/activate   # Windows: py -3.12 -m venv .venv, then .venv\Scripts\activate
 pip install -r requirements.txt                      # versions pinned (see the comment in the file)
-jupyter notebook notebook.ipynb
+jupyter notebook notebook.ipynb                      # then Kernel -> Restart & Run All
 python -m pytest tests/                              # unit tests, synthetic data, ~15 s
 ```
+
+Without a browser, run it headless instead:
+`jupyter nbconvert --execute --to notebook --inplace --ExecutePreprocessor.timeout=-1 notebook.ipynb`.
+
+**What success looks like:** the notebook finishes with no errors, and the balanced
+accuracies in its results tables match Table 2 of the report (the random forest may
+differ by a point or two across machines). Outputs are written to `results/` and
+`figures/`. If the automatic download fails, download `traffic.pcapng.gz` from the link
+in `src/download_data.py` (or the benchmark page) and put it in `data/raw/`, then rerun.
 
 **Use Python 3.12** (the version we ran on). The pinned numpy, scikit-learn and
 matplotlib versions do not exist for Python 3.10, so `pip install` fails there. The

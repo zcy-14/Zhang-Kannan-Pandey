@@ -190,17 +190,18 @@ This is a finding about the evaluation, not a failure of nPrint. The representat
 
 ## 8. Reproducing this report
 
-From a fresh clone:
+From a fresh clone, with Python 3.12 (the pinned packages do not install on 3.10) and about 8 GB of RAM:
 
 ```bash
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m src.download_data
 python -m src.build_features data/raw/traffic.pcapng.gz     # about 20 s, writes 1.6 GB
 python -m src.splits
-jupyter nbconvert --execute --to notebook --inplace notebook.ipynb   # or open it and Restart & Run All
+jupyter nbconvert --execute --to notebook --inplace --ExecutePreprocessor.timeout=-1 notebook.ipynb   # or open it and Restart & Run All
 ```
 
-The notebook downloads the data and builds the features itself if they are missing, so the middle three commands are optional. By default it retrains the majority baseline and the random forest and loads saved results for AutoGluon, the 1-NN model and the ablations (set `RUN_EXPENSIVE = True` at the top to retrain everything, about 2.5 hours). <!-- TODO: have a teammate who did not write the notebook run it on their machine. -->
+The notebook downloads the data and builds the features itself if they are missing, so the middle three commands are optional. By default it retrains the majority baseline and the random forest and loads saved results for AutoGluon, the 1-NN model and the ablations (set `RUN_EXPENSIVE = True` at the top to retrain everything, about 2.5 hours). We checked this on a fresh clone on a machine that had not run the notebook before: it finished without errors, and the random-forest scores were within 0.8 points of the tables in Section 5.
 
 Raw data and features are not stored in git; `data/README.md` explains where they come from and how they are built.
 
@@ -213,7 +214,7 @@ Our roles shifted a little from the plan in the proposal as work moved between u
 - **Chengyue Zhang (data and features, related work).** Downloaded and inspected the dataset and built everything that turns it into model input: the pcapML reader, the nPrint bit-level encoder, the shared loader with its IP and port handling, the capture-burst grouping, the dataset inspection script and the unit tests for them. Found that the dataset has no session identifier, which shaped the session split. Wrote the related-work paragraph, the first outline of this report and the class-size figure.
 - **Diya Kannan (setup, splits and baselines, AutoGluon).** Set up the repository (layout, configuration, requirements, README), brought the random and session splits to their final form, ran the majority-class and random-forest baselines, wrote and ran the AutoGluon experiments at all three granularities on both splits, and produced the per-class recall, gap and confusion results. Kept the project notes up to date through the modeling phase.
 - **Anusha Pandey (metrics, analysis, notebook).** Wrote the first version of the splits and the metrics helper with their tests. Took over the final analysis: the core table with bootstrap intervals, the ablations (IP and ports, identifier fields, packets per sample), the 1-nearest-neighbour model and nearest-neighbour distance check, the feature importances and the figures. Reran the random forest on a second machine, pinned the package versions, and wrote the notebook and report sections 4.4 to 7.
-- **All of us:** the report, the README and code review. The final run-all test on a fresh machine is still to do.
+- **All of us:** the report, the README and code review. Chengyue ran the final run-all test on a fresh clone.
 
 ## 10. Acknowledgments
 

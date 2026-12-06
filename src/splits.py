@@ -167,7 +167,7 @@ def main():
         print(f"{gran:>2}-class {kind:<8} test {n_test:>6} of {n} ({n_test / n:.1%}); "
               f"evaluated {len(df) - len(only)} of {len(df)} classes"
               + (f"; train only: {', '.join(only)}" if only else ""))
-    print(f"\nWrote {len(GRANULARITIES) * len(SPLIT_TYPES)} split files and summary.csv to {SPLITS_DIR}")
+    print(f"\nWrote {len(GRANULARITIES) * len(SPLIT_TYPES)} split files and summary.csv to splits/")
 
 
 if __name__ == "__main__":
