@@ -15,7 +15,12 @@ Outputs:
                                           bootstrap 95% intervals and the gap
     results/analysis/ablation.csv         IP/port and packet-count variants of the random forest
     results/analysis/duplicates.csv       test rows whose exact feature vector is also in train
+    results/analysis/id_fields.csv        the core table for rf_p4 vs rf_noid_p4 (ID fields dropped)
+    results/analysis/nn_distance.csv      nearest-neighbour distance summary (+ _rows.csv per test row)
     figures/gap.png                       grouped bars, random vs session, one panel per model
+    figures/id_fields.png                 the same for the random forest with and without ID fields
+    figures/nn_distance.png               distance from each test row to its nearest training row
+    figures/class_counts.png              samples per class at 7, 18 and 31 classes
     figures/per_class_gap.png             per-class recall, random vs session (dumbbells)
     figures/confusion_{model}_{gran}.png  row-normalised confusion matrices, both splits
 
@@ -36,11 +41,12 @@ from src.metrics import PREDICTIONS_DIR
 from src.splits import load_split
 
 OUT_DIR = RESULTS_DIR / "analysis"
+NN_ROWS_CSV = OUT_DIR / "nn_distance_rows.csv"
 
 HEADLINE_MODELS = ("majority", "knn1_p4", "rf_p4", "autogluon_p4")
 MODEL_NAMES = {"majority": "Majority class", "knn1_p4": "1-nearest neighbour", "rf_p4": "Random forest", "autogluon_p4": "AutoGluon",
                "rf_ports_p4": "RF, ports kept", "rf_ip_port_p4": "RF, IPs and ports kept",
-               "rf_p10": "RF, 10 packets"}
+               "rf_noid_p4": "RF, no ID fields", "rf_p10": "RF, 10 packets"}
 # The paper's 7-class 81.9 adds 10 payload bytes per packet; with headers only (our setup) it is 76.1.
 PAPER_HEADERS_ONLY = {"7": 76.1, "18": LEADERBOARD_BA["18"], "31": LEADERBOARD_BA["31"]}
 
@@ -159,11 +165,12 @@ def format_core_table(table):
     return out
 
 
-def ablation_table(variants=("rf_p4", "rf_ports_p4", "rf_ip_port_p4", "rf_p10")):
+def ablation_table(variants=("rf_p4", "rf_ports_p4", "rf_ip_port_p4", "rf_noid_p4", "rf_p10")):
     """Random-forest variants on both splits: balanced accuracy and macro-F1.
 
     rf_p4: IPs and ports dropped, 4 packets (the headline setting). rf_ports_p4: ports kept
-    (the paper's setup). rf_ip_port_p4: IPs and ports kept (the host leak). rf_p10: all 10
+    (the paper's setup). rf_ip_port_p4: IPs and ports kept (the host leak). rf_noid_p4: also
+    without the per-packet identifier fields (src.models.ID_FIELDS). rf_p10: all 10
     packets. Variants that have not been run are left out.
     """
     res = load_results()
@@ -263,7 +270,43 @@ def plot_nn_distance(dists, path=FIGURES_DIR / "nn_distance.png"):
     return path
 
 
+def load_nn_distances():
+    """The per-test-row distances saved by `python -m src.analysis` (columns split, distance,
+    same_label), so the distance figure can be redrawn without refitting the 1-NN model."""
+    if not NN_ROWS_CSV.exists():
+        raise FileNotFoundError(f"{NN_ROWS_CSV} not found; run `python -m src.analysis` first")
+    return pd.read_csv(NN_ROWS_CSV)
+
+
 # ---------------------------------------------------------------- figures
+
+def plot_class_counts(path=FIGURES_DIR / "class_counts.png"):
+    """Samples per class at 7, 18 and 31 classes, log scale (Figure 1 of the report).
+    31-class labels are shown by their last part (e.g. skype-audio). Needs the manifest."""
+    from src.data import load_labels
+    _style()
+    counts = {g: load_labels(g)[0].value_counts() for g in GRANULARITIES}
+    fig, axes = plt.subplots(1, 3, figsize=(12, 4.6), gridspec_kw={"width_ratios": [7, 18, 31]})
+    for ax, gran in zip(axes, GRANULARITIES):
+        c = counts[gran].sort_values()
+        names = [n.split("_")[-1] if gran == "31" else n for n in c.index]
+        yy = np.arange(len(c))
+        ax.barh(yy, c.values, 0.7, color=BLUE)
+        for y_, v in zip(yy, c.values):
+            ax.annotate(f"{v:,}", (v, y_), xytext=(2, 0), textcoords="offset points",
+                        va="center", fontsize=6, color=TEXT_2)
+        ax.set_xscale("log")
+        ax.set_xlim(1, c.max() * 8)
+        ax.set_yticks(yy, names, fontsize=7)
+        ax.set_xlabel("Samples (log scale)")
+        ax.set_title(f"{gran} classes", fontsize=10, color=TEXT)
+        ax.grid(axis="y", visible=False)
+    fig.suptitle(f"Class sizes in netML Non-VPN ({sum(counts['7']):,} samples)", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
 
 def _bar_labels(ax, bars, values):
     for b, v in zip(bars, values):
@@ -394,7 +437,10 @@ def main():
     abl = ablation_table()
     abl.to_csv(OUT_DIR / "ablation.csv", index=False)
     print(abl.round(3).to_string(index=False))
-    for p in (plot_gap(table), plot_per_class_gap(),
+    ids = core_table(models=("rf_p4", "rf_noid_p4"))
+    ids.to_csv(OUT_DIR / "id_fields.csv", index=False)
+    print(format_core_table(ids).to_string(index=False))
+    for p in (plot_gap(table), plot_gap(ids, FIGURES_DIR / "id_fields.png"), plot_per_class_gap(),
               plot_confusion("autogluon_p4", "18"), plot_confusion("rf_p4", "18")):
         print("wrote", p)
     if not args.no_data:
@@ -403,8 +449,10 @@ def main():
         print(dup.round(3).to_string(index=False))
         nn, dists = nearest_neighbour_distance()
         nn.to_csv(OUT_DIR / "nn_distance.csv", index=False)
+        dists.to_csv(NN_ROWS_CSV, index=False)
         print(nn.round(3).to_string(index=False))
         print("wrote", plot_nn_distance(dists))
+        print("wrote", plot_class_counts())
 
 
 if __name__ == "__main__":

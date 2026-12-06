@@ -33,3 +33,4 @@ results/predictions/*
 !results/predictions/rf_p4_*
 !results/predictions/autogluon_p4_*
 !results/predictions/knn1_p4_*
+!results/predictions/rf_noid_p4_*

@@ -9,18 +9,26 @@ Headline question: how much of the published balanced accuracy
 
 ## How to run
 
-_Entry point: TBD (`notebook.ipynb`, restart kernel and run all)._
+**Entry point: [notebook.ipynb](notebook.ipynb).** Open it from the repo root and run
+Kernel -> Restart & Run All. It downloads the data and builds the features if they are
+missing. By default it retrains the majority baseline and the random forest (about 10
+minutes) and loads saved results for AutoGluon, the 1-NN model and the ablations; set
+`RUN_EXPENSIVE = True` at the top to retrain everything (about 2.5 hours). The written
+report is [report/report.md](report/report.md).
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python -c "import src.config"   # sanity check
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt                      # versions pinned (see the comment in the file)
+jupyter notebook notebook.ipynb
+python -m pytest tests/                              # unit tests, synthetic data, ~15 s
 ```
 
 ## Repo layout
 
 ```
-src/        config.py data.py splits.py metrics.py models.py
+notebook.ipynb  entry point: runs the pipeline and shows every result
+src/        config.py data.py splits.py metrics.py models.py autogluon_models.py
+            analysis.py importance.py per_class.py (one function per table/figure)
 data/       raw data and features (git-ignored; see data/README.md)
 splits/     saved train/test indices
 results/    results.csv

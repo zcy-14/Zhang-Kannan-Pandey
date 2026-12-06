@@ -116,6 +116,7 @@ def main():
         fields[gran], packets[gran] = aggregate(imp)
     pd.concat(cols).to_csv(OUT_DIR / "importance.csv", index=False)
     by_field = pd.DataFrame(fields).fillna(0.0)
+    by_field = by_field.loc[by_field.mean(axis=1).sort_values(ascending=False).index]
     by_packet = pd.DataFrame(packets).fillna(0.0)
     by_field.rename_axis("field").to_csv(OUT_DIR / "by_field.csv")
     by_packet.rename_axis("packet").to_csv(OUT_DIR / "by_packet.csv")

@@ -7,6 +7,7 @@ Usage (from the repo root, after src.build_features and src.splits):
     python -m src.models --models rf --max-train 40000 --features ports   # paper's setup: ports kept
     python -m src.models --models rf --max-train 40000 --features all     # IPs and ports kept (leak)
     python -m src.models --models rf --n-packets 4                        # first 4 packets only, full train set
+    python -m src.models --models rf --n-packets 4 --features no_ids      # also drop IP ID, checksums, TCP seq/ack
     python -m src.models --models rf --max-train 5000 --no-log   # quick check; logs nothing
     python -m src.models --models knn1 --n-packets 4      # 1-nearest neighbour, Hamming distance
 
@@ -105,7 +106,17 @@ FEATURE_SETS = {            # name suffix, load_data(drop_ip_port=...)
     "default": ("", True),          # IP addresses and ports dropped
     "ports": ("_ports", "ip_only"), # IPs dropped, ports kept (the paper's setup)
     "all": ("_ip_port", False),     # IPs and ports kept: how much a host leak is worth
+    "no_ids": ("_noid", True),      # also drop the per-packet identifier fields below
 }
+# Fields that change from packet to packet (counters, sequence numbers, checksums) and so can
+# tie a sample to its capture session rather than to its application. The IP ID is usually a
+# per-host counter; the IP checksum is computed over the header, including the IP addresses.
+ID_FIELDS = ("ipv4_id", "ipv4_cksum", "tcp_seq", "tcp_ack", "tcp_cksum", "udp_cksum")
+
+
+def field_of(col):
+    """'p0_ipv4_ttl_3' -> 'ipv4_ttl'."""
+    return "_".join(col.split("_")[1:-1])
 
 
 def run(model_name, granularity, split_kind, X, y, max_train=None, log=True):
@@ -150,7 +161,7 @@ def main():
     parser.add_argument("--max-train", type=int, default=None,
                         help="train on a seeded subsample of this many train samples")
     parser.add_argument("--features", choices=list(FEATURE_SETS), default="default",
-                        help="which address/port bits to keep; non-default sets are logged as rf_ports, rf_ip_port")
+                        help="which address/port bits to keep (no_ids also drops ID_FIELDS); non-default sets are logged as rf_ports, rf_ip_port, rf_noid")
     parser.add_argument("--n-packets", type=int, default=None,
                         help="use only the first N packets' columns (default: all 10); logged as rf_pN")
     parser.add_argument("--no-log", action="store_true", help="print results only")
@@ -159,6 +170,8 @@ def main():
     for gran in args.granularities:
         suffix, drop = FEATURE_SETS[args.features]
         X, y, _ = load_data(gran, drop_ip_port=drop)
+        if args.features == "no_ids":
+            X = X[[c for c in X.columns if field_of(c) not in ID_FIELDS]]
         if args.n_packets is not None:        # columns are named p{packet}_{field}_{bit}
             X = X[[c for c in X.columns if int(c.split("_")[0][1:]) < args.n_packets]]
             suffix += f"_p{args.n_packets}"

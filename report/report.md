@@ -2,7 +2,7 @@
 
 Chengyue Zhang, Diya Kannan, Anusha Pandey. ML Systems, final project.
 
-> **Draft status.** Sections 1 to 4 are written from what we know now. Sections 5 to 7 are templates: every `TODO` must be replaced with numbers produced by the notebook, and every claim in the draft that depends on results is marked. Delete this box and the HTML comments before submitting.
+> **Draft status (2026-12-06).** Sections 1 to 7 are written from the final results; every number comes from `results/` and is reproduced by `notebook.ipynb`. Still to do before submitting: each member confirms their line in Team contributions and Acknowledgments, the cited papers are checked (see `report/lit_review.md`), and the file is exported to PDF. Delete this box and the HTML comments before submitting.
 
 ## 1. Problem and why it matters
 
@@ -76,70 +76,117 @@ Every model is trained on a split's training indices and scored once on its test
 
 - **Majority class.** Always predicts the most frequent training label. Its balanced accuracy is 1/k for k scored classes, which is the floor every other number should be read against.
 - **Random forest** (scikit-learn): 200 trees, `class_weight="balanced"`, otherwise default settings (unlimited depth, square-root feature sampling). It is the model that runs everywhere.
-- **AutoGluon** 1.6.3 (`TabularPredictor`): `medium_quality` preset, `eval_metric="balanced_accuracy"`, a 20-minute time limit for every run (7 classes first, then 18 and 31 with the same limit). AutoGluon needs a validation set, so it holds out a stratified random 25% of the training rows. On the session split this puts rows from the same burst in both its fit and validation parts, which makes its model selection somewhat optimistic; the test set is not touched. We rejected a whole-burst validation hold-out because it left only 128 samples from 2 of 7 classes. Every run finished within the limit, and the best model was always the weighted ensemble. Some random-forest and extra-trees members were skipped for lack of memory (listed in `results/autogluon/leaderboard_p4_*.csv`).
+- **AutoGluon** 1.6.3 (`TabularPredictor`): `medium_quality` preset, `eval_metric="balanced_accuracy"`, a 20-minute time limit for every run (7 classes first, then 18 and 31 with the same limit). The paper instead used the `high_quality_fast_inference_only_refit` preset with no time limit and optimized macro-F1 (its Section 4.1). AutoGluon needs a validation set, so it holds out a stratified random 25% of the training rows. On the session split this puts rows from the same burst in both its fit and validation parts, which makes its model selection somewhat optimistic; the test set is not touched. We rejected a whole-burst validation hold-out because it left only 128 samples from 2 of 7 classes. Every run finished within the limit and picked the weighted ensemble. Only 5 or 6 models were trained per run, because the laptop ran low on memory (the model lists are in `results/autogluon/leaderboard_p4_*.csv`).
 - **1-nearest neighbour** on Hamming distance (the number of bit positions where two samples differ). It has no parameters to tune, and it answers a direct question: does each test sample have a very similar training sample with the same label?
 
-**Packets per model.** The full matrix (10 packets, 8,960 columns after dropping IPs and ports) did not fit in memory for the random forest and AutoGluon on the laptop that ran Phase 3; it pushed the machine into swap. The headline models therefore use the first 4 packets (3,584 columns) and every training row; 82% of samples have 2 packets or fewer, so 4 packets keeps all packets of most samples. We later reran the random forest with all 10 packets on a larger machine (Section 6.3).
+**Packets per model.** The full matrix (10 packets, 8,960 columns after dropping IPs and ports) did not fit in memory for the random forest and AutoGluon on the laptop that ran the first experiments; it pushed the machine into swap. The models therefore use the first 4 packets (3,584 columns) and every training row; 82% of samples have 2 packets or fewer, so 4 packets keeps all packets of most samples. A rerun of the random forest with all 10 packets shows that this choice changes nothing (Section 6.5).
+
+**Two machines.** AutoGluon ran on a teammate's laptop. The random forest also ran there first, with an unpinned scikit-learn version. When we reran the identical random-forest code on a second machine (scikit-learn 1.9.1, the same splits), its random-split balanced accuracy was 8 to 13 points higher and the model was much less biased toward the largest class (7 classes: audio recall .99 on the laptop vs .77; file-transfer .16 vs .67); the two runs agreed on only 72% of test predictions. We could not pin down the cause, which is either the library version or a difference in the feature file built on each machine. Every random-forest and 1-NN number in this report comes from the second machine, and all comparisons between them are made on that machine; `requirements.txt` now pins its package versions. AutoGluon was not rerun, so its numbers may be affected by the same difference.
 
 ## 5. Results
 
-> Everything in this section is a template. Replace each `TODO` with notebook output.
-
 ### 5.1 Headline: random versus session split
 
-| Granularity | Model | Random split, all classes (BA / macro-F1) | Random split, evaluable classes (BA / macro-F1) | Session split (BA / macro-F1) | Gap (evaluable random minus session) | Published BA |
+*Table 2. Balanced accuracy (%) with a 95% bootstrap interval, then macro-F1 (%). "Matched" scores the random split only on the classes the session split can score (5 of 7, 11 of 18, 16 of 31). Gap = matched minus session. Paper = headers-only balanced accuracy from the nPrint paper's Table 1. All models: IPs and ports dropped, first 4 packets. Source: `results/analysis/core_table.csv`.*
+
+| Classes | Model | Random, all classes | Random, matched classes | Session | Gap | Paper |
 |---|---|---|---|---|---|---|
-| 7 | Majority baseline | TODO | TODO | TODO | TODO | 76.1 (headers only) |
-| 7 | Random forest | TODO | TODO | TODO | TODO | |
-| 7 | AutoGluon | TODO | TODO | TODO | TODO | |
-| 18 | Majority baseline | TODO | TODO | TODO | TODO | 66.2 |
-| 18 | Random forest | TODO | TODO | TODO | TODO | |
-| 18 | AutoGluon | TODO | TODO | TODO | TODO | |
-| 31 | Majority baseline | TODO | TODO | TODO | TODO | 60.9 |
-| 31 | Random forest | TODO | TODO | TODO | TODO | |
-| 31 | AutoGluon | TODO | TODO | TODO | TODO | |
+| 7 | Majority class | 14.3 / 11.9 | 20.0 / 16.7 | 20.0 / 16.7 | 0.0 | 76.1 |
+| 7 | 1-nearest neighbour | 67.4 [64.5, 70.3] / 67.6 | 68.7 [67.8, 69.8] / 69.6 | 33.6 [31.8, 35.4] / 22.5 | 35.1 [33.1, 37.2] | |
+| 7 | Random forest | 63.7 [62.2, 65.5] / 60.6 | 70.0 [69.0, 70.9] / 68.0 | 34.5 [33.1, 36.1] / 18.1 | 35.5 [33.7, 37.2] | |
+| 7 | AutoGluon | 71.6 [69.0, 74.1] / 74.9 | 79.9 [79.1, 80.8] / 83.6 | 27.6 [26.0, 29.2] / 15.8 | 52.3 [50.4, 54.2] | |
+| 18 | Majority class | 5.6 / 2.9 | 9.1 / 4.8 | 9.1 / 2.1 | 0.0 | 66.2 |
+| 18 | 1-nearest neighbour | 60.9 [59.2, 62.6] / 61.2 | 70.7 [68.6, 72.6] / 72.0 | 44.4 [42.2, 46.6] / 40.7 | 26.3 [23.2, 29.3] | |
+| 18 | Random forest | 61.8 [60.2, 63.5] / 61.3 | 74.9 [72.9, 76.7] / 73.4 | 43.6 [41.6, 45.5] / 38.7 | 31.3 [28.6, 34.0] | |
+| 18 | AutoGluon | 64.0 [62.2, 65.7] / 67.4 | 76.2 [74.0, 78.5] / 79.8 | 39.3 [37.0, 41.7] / 29.5 | 36.9 [33.7, 40.1] | |
+| 31 | Majority class | 3.2 / 1.4 | 6.2 / 2.9 | 6.2 / 3.3 | 0.0 | 60.9 |
+| 31 | 1-nearest neighbour | 56.3 [54.1, 58.7] / 56.7 | 64.1 [61.7, 66.6] / 66.3 | 16.1 [14.5, 17.7] / 12.5 | 48.1 [45.2, 51.1] | |
+| 31 | Random forest | 58.1 [56.4, 59.9] / 56.1 | 69.4 [67.2, 71.8] / 66.5 | 15.4 [14.2, 16.7] / 9.8 | 54.0 [51.3, 56.9] | |
+| 31 | AutoGluon | 56.2 [54.4, 58.0] / 54.2 | 70.2 [67.9, 72.5] / 69.9 | 18.0 [15.9, 20.4] / 10.4 | 52.2 [48.9, 55.3] | |
 
-<!-- TODO figure: grouped bar chart, x = granularity, bars = random vs session, one panel per model. Save to figures/gap.png. Owner: Diya. -->
+The intervals resample test rows within each class (2,000 draws). They cover test-set sampling only, not training randomness or the clustering of session test rows into a few bursts, so the real uncertainty is larger, especially for the session split.
 
-TODO: two to three sentences. How close is our random-split result to the published number? How large is the gap, is it consistent across models, and for which classes is it largest? Report a small gap plainly if that is what we find, and state the test size and per-class support next to the session numbers.
+![Random vs session split](../figures/gap.png)
+
+*Figure 2. Balanced accuracy on the random split (all classes and matched classes) and on the session split, one panel per model, with bootstrap 95% intervals. The black line is the paper's headers-only number.*
+
+**On the random split we roughly reproduce the paper.** AutoGluon reaches 71.6 / 64.0 / 56.2 against the paper's 76.1 / 66.2 / 60.9, although we also drop ports, use 4 packets instead of 10 and give AutoGluon 20 minutes instead of no limit. **On the session split, every model collapses.** On the same classes, balanced accuracy drops by 26 to 54 points, every gap interval is far from zero, and at 31 classes the session scores (15 to 18%) are only about 10 points above the majority baseline. Two further patterns matter for interpreting this. First, AutoGluon's advantage on the random split (79.9 vs 70.0 matched at 7 classes) does not carry over to the session split, where it scores lowest at 7 and 18 classes; a stronger model mostly learns the sessions better. Second, a 1-nearest-neighbour lookup is about as good as the random forest on the random split (67.4 vs 63.7 at 7 classes, 60.9 vs 61.8 at 18, 56.3 vs 58.1 at 31), which suggests the random split mostly rewards finding a near-copy of the test sample in the training set (Section 6.1). The session test set is small (5,397 samples, 72% audio), so the session numbers are noisy, but a gap of this size is not.
 
 ### 5.2 Per-class behavior
 
-TODO: per-class recall under both splits and a confusion matrix for the worst-affected classes (`figures/confusion_*.png`). Say which classes lose the most and why that is plausible given how few bursts they have.
+![Per-class recall](../figures/per_class_gap.png)
 
-## 6. Ablations and analysis
+*Figure 3. AutoGluon's recall per class on the two splits, for the classes the session split can score, sorted by the drop.*
 
-### 6.1 Which bits matter
+![Confusion matrices](../figures/confusion_autogluon_p4_18.png)
 
-TODO: random-forest feature importances aggregated by header field and by packet position (`figures/importance.png`). Does the model lean on a few fields or on the whole representation? This addresses our learning objective: does the model or the nPrint representation drive accuracy?
+*Figure 4. AutoGluon at 18 classes: share of each true class (rows, with test support) predicted as each label, on the random split (left) and the session split (right).*
 
-### 6.2 Keeping ports and IP addresses
+The drop is uneven. At 18 classes, voipbuster, email, icq and aim fall from about 75 to 85% recall on the random split to almost 0 on the session split, while hangouts, gmail and sftp barely change. On the session split aim and icq are mostly predicted as hangouts or skype, and voipbuster as ftps (50%) or torrent (30%), two classes the model knows only from training. These are classes with one or two bursts on each side: a model that has seen a single session of an application has learned that session. The classes that survive are large ones recorded over several bursts.
 
-We reran the random forest (4 packets, full training set, both splits) with ports kept, which is the paper's setup, and with IP addresses and ports both kept.
+## 6. Analysis: why the random split scores so well
 
-*Table 3. Random forest, balanced accuracy (%) at 7 / 18 / 31 classes. Source: `results/analysis/ablation.csv`.*
+### 6.1 Test samples have near-copies in the training set
 
-| Features | Random split, all classes | Random split, matched classes | Session split |
+If the random split leaks, a test sample should usually have a very similar training sample from the same session. Exact copies are rare: under 1% of test rows have an identical feature vector in train on either split (0.1% random, 0.6% session), because some fields differ in every packet. So we measured distance instead: for every test row, the number of differing bits to its nearest training row (the same computation as the 1-NN model, 31-class labels).
+
+![Nearest-neighbour distance](../figures/nn_distance.png)
+
+*Figure 5. Cumulative share of test samples by Hamming distance to the nearest training sample (first 4 packets, IPs and ports dropped).*
+
+On the random split, the median test sample differs from its nearest training sample in 16 bits, 15% are within 10 bits, and the nearest neighbour has the same 31-class label 57% of the time. On the session split, the median distance is 35 bits, 1.5% are within 10 bits, and the nearest neighbour has the same label only 8% of the time. Random-split test samples sit right next to training samples of their own class; session-split test samples do not.
+
+### 6.2 Which bits the random forest uses
+
+![Feature importance](../figures/importance.png)
+
+*Figure 6. Random forest (4 packets, random split): impurity-based importance summed over the bits of each header field (left, top 15) and of each packet (right). Source: `results/importance/`.*
+
+The paper shows similar per-bit importance maps (its Figures 4, 5 and 8), in which fields with a clear meaning stand out: the IP TTL and TCP window size for OS detection, the header lengths for DTLS. Here the most important fields are the **IP checksum (19 to 22%), the IP ID (18 to 21%) and the UDP checksum (14 to 18%)**. Lengths and TTL follow (IP length 9 to 10%, UDP length 7 to 9%, TTL 5 to 8%), and TCP options take 8 to 12%. The first two packets carry 80 to 87% of the importance, which fits samples having 2 packets at the median. The top fields say little about the application. The IP ID is usually a per-host counter, so it encodes *when* and *from which host* a packet was sent. The IP checksum is computed over the header including the source and destination addresses, and the UDP checksum over a pseudo-header that includes addresses and ports, so both partly carry the fields we dropped. Together with the TCP sequence, acknowledgment and checksum fields, these "identifier" fields account for 59 to 64% of the forest's importance. (Impurity importance shows where the trees split, not causal effects.)
+
+### 6.3 Removing the identifier fields closes most of the gap
+
+To test whether those fields carry the leak, we reran the random forest without them (IP ID, IP checksum, TCP sequence, acknowledgment and checksum, UDP checksum; logged as `rf_noid_p4`).
+
+![With and without identifier fields](../figures/id_fields.png)
+
+*Figure 7. The random forest with (left) and without (right) the identifier fields, same layout as Figure 2. Source: `results/analysis/id_fields.csv`.*
+
+Without the identifier fields, the random-split score falls by 10 to 16 points over all classes and by 22 to 34 points on matched classes (to 48.5 / 46.4 / 35.6), while the session score stays the same at 7 classes (34.1) and rises at 18 and 31 classes (51.6 and 27.3, up 8 and 12 points). The gap shrinks from 35.5 / 31.3 / 54.0 points to 14.4 [12.6, 16.2] / −5.2 [−8.1, −2.2] / 8.3 [5.2, 11.5]. In other words, most of the random-split advantage comes from fields that fingerprint the capture session, and removing them makes the model generalize *better* to unseen sessions at 18 and 31 classes. The remaining random-split score (around 50% at 7 classes) is a more honest estimate of what the header bits say about the application on this data.
+
+### 6.4 Keeping ports and IP addresses
+
+*Table 3. Random forest variants, balanced accuracy (%) at 7 / 18 / 31 classes, 4 packets unless stated. Source: `results/analysis/ablation.csv`.*
+
+| Features | Random, all classes | Random, matched classes | Session |
 |---|---|---|---|
-| IPs and ports dropped (our default) | 50.3 / 54.1 / 50.1 | 56.6 / 66.2 / 60.5 | 28.4 / 43.5 / 12.7 |
+| IPs and ports dropped (our default) | 63.7 / 61.8 / 58.1 | 70.0 / 74.9 / 69.4 | 34.5 / 43.6 / 15.4 |
 | Ports kept (the paper's setup) | 62.5 / 60.9 / 58.2 | 68.6 / 73.3 / 69.5 | 33.9 / 44.6 / 16.6 |
 | IPs and ports kept | 75.4 / 67.7 / 63.9 | 85.3 / 82.6 / 77.9 | 35.6 / 43.6 / 17.0 |
+| Identifier fields also dropped | 53.9 / 48.7 / 42.4 | 48.5 / 46.4 / 35.6 | 34.1 / 51.6 / 27.3 |
+| IPs and ports dropped, 10 packets | 65.2 / 61.4 / 58.3 | 68.4 / 73.2 / 69.5 | 34.0 / 42.9 / 15.7 |
 
-On the random split, ports add 7 to 12 points and IP addresses add another 6 to 13. On the session split, ports add 1 to 6 points and IP addresses add essentially nothing (−1.0 to +1.7). In other words, addresses and ports are worth a lot when the test samples come from the same captures as the training samples, and little when they come from a different capture of the same application. That is what one expects if the model is recognizing servers and hosts rather than applications. It supports the choice to drop these fields, and it means that the paper's setup (ports kept) adds some of this leak to the published random-split numbers. These are single runs; the intervals in Table 2 are 1 to 3 points wide on either side, so differences of a point or two here are within noise.
+Keeping ports, as the paper does, changes nothing (−1.6 to +1.2 points on either split). Keeping IP addresses as well adds 6 to 12 points on the random split (8 to 15 on matched classes) but only 0 to 2 on the session split. IP addresses are worth a lot when the test samples come from the same captures as the training samples and almost nothing otherwise: the model uses them to recognize hosts, not applications. This supports dropping them, as the instructor recommended and as the paper did. These are single runs; the intervals in Table 2 are 1 to 3 points wide on either side, so differences of a point or two are within noise.
 
-### 6.3 Packets per sample
+### 6.5 Packets per sample
 
-The paper uses the first 10 packets of each sample; our headline models use 4 (Section 4.4). On the larger machine we reran the random forest with all 10 packets (IPs and ports dropped). On the random split it gains 15, 7 and 8 points at 7, 18 and 31 classes (65.2 / 61.4 / 58.3 over all classes). On the session split it gains much less: +5.6, −0.6 and +3.0 points (34.0 / 42.9 / 15.7). The matched gap stays large (34.4, 30.3 and 53.8 points). So 4 packets cost the random forest a good part of its random-split score, but the headline finding does not depend on the packet count. We did not rerun AutoGluon with 10 packets.
+The paper uses the first 10 packets of each sample and our models use 4. With all 10 packets the random forest changes by −1.7 to +1.5 points on every split and granularity (last row of Table 3), so the 4-packet choice costs nothing on this data, where most samples have 2 packets. We did not rerun AutoGluon with 10 packets.
 
 ## 7. Discussion and limitations
 
-TODO: what the results say about the benchmark. Limitations we already know about, to be kept or updated:
+**Is the benchmark inflated?** Yes, substantially. On the paper's random split we get close to the published balanced accuracy even without IP addresses and ports. When whole capture sessions are held out, balanced accuracy on the same classes drops by 26 to 54 points for every model at every granularity, a stronger model stops helping, and a nearest-neighbour lookup does about as well as a random forest. The random split's test samples sit a few bits away from same-class training samples, and the bits the model relies on most are per-packet identifiers (IP ID and checksums) that fingerprint the capture session. Removing those fields closes most of the gap. So most of what the random split measures is how well a model recognizes samples from sessions it has already seen.
 
-- The session split rests on a timestamp-based proxy, not a real session identifier, and gives a lower bound on leakage.
-- The session test set is small, covers only some classes and is dominated by audio, so its scores are noisy. One seed, no confidence intervals. <!-- TODO: add intervals if time allows. -->
-- Our nPrint implementation is not the official tool, and the netML Non-VPN data is a recreation of the original challenge, so exact agreement with published numbers is not guaranteed.
-- AutoGluon runs at 18 and 31 classes were time-boxed. <!-- TODO: state what finished. -->
-- We ran one dataset. The ISCX captures come from a controlled lab setup, so results may not carry to other networks.
+This is a finding about the evaluation, not a failure of nPrint. The representation did what the paper says it does: generic models found the informative bits without feature engineering. On this dataset the most informative bits happen to identify sessions, and a random split rewards that. It also shows a practical side of nPrint's "complete" representation: because every header bit is included, fields that are harmless to a human analyst (a checksum) can leak information that was deliberately removed elsewhere (the addresses). We would recommend that benchmarks built on nPrint use a session- or capture-level split and drop the identifier fields as well as IP addresses.
+
+**Limitations.**
+
+- **The session split is a proxy.** The dataset has no session ID, so we inferred bursts from timestamps. A burst can contain several real sessions, so if anything the leakage is underestimated. The gap also mixes leakage with a shift in capture time, which this data cannot separate.
+- **The session test set is small and lopsided:** 3.4% of samples, 5 / 11 / 16 of the 7 / 18 / 31 classes, 72% audio. Classes with a single burst (including P2P and tor at 7 classes) could not be tested.
+- **One seed, one run per setting.** The bootstrap intervals cover test-set sampling only.
+- **Two machines.** The random forest gave different results on the two machines we used, for reasons we could not pin down (Section 4.4). All random-forest and 1-NN comparisons come from one machine, but AutoGluon ran on the other.
+- **Not an exact replica of the paper:** our own nPrint encoder, no payload bytes, 4 packets, ports dropped, AutoGluon with a different preset, metric and time limit. The paper's dataset is itself a recreation of the netML data with its own split.
+- **One dataset,** recorded in a controlled lab setting; the results may not carry over to other networks.
+- **The identifier-field experiment** is one random-forest run. We did not repeat it with AutoGluon or the 1-NN model.
 
 ## 8. Reproducing this report
 
@@ -150,10 +197,10 @@ pip install -r requirements.txt
 python -m src.download_data
 python -m src.build_features data/raw/traffic.pcapng.gz     # about 20 s, writes 1.6 GB
 python -m src.splits
-jupyter nbconvert --execute --to notebook notebook.ipynb    # TODO: confirm the entry point
+jupyter nbconvert --execute --to notebook --inplace notebook.ipynb   # or open it and Restart & Run All
 ```
 
-<!-- TODO: replace with the final one-click instruction once notebook.ipynb exists; test on a machine of someone who did not write the code. -->
+The notebook downloads the data and builds the features itself if they are missing, so the middle three commands are optional. By default it retrains the majority baseline and the random forest and loads saved results for AutoGluon, the 1-NN model and the ablations (set `RUN_EXPENSIVE = True` at the top to retrain everything, about 2.5 hours). <!-- TODO: have a teammate who did not write the notebook run it on their machine. -->
 
 Raw data and features are not stored in git; `data/README.md` explains where they come from and how they are built.
 
@@ -163,7 +210,7 @@ Raw data and features are not stored in git; `data/README.md` explains where the
 
 - **Chengyue Zhang:** data and features. Dataset download and inspection, the nPrint bit-level feature extraction, the shared loader, the IP/port handling, feature analysis. TODO: add the majority baseline and anything else you did.
 - **Diya Kannan:** splits, metrics, results and charts. The random and session splits and their leakage check, the metrics helper, the results table and gap plots. TODO: confirm.
-- **Anusha Pandey:** labels and main models. Label checks, random forest, AutoGluon. TODO: confirm.
+- **Anusha Pandey:** labels and main models. Label checks, random forest, AutoGluon; the analysis (core table with bootstrap intervals, per-class results, IP/port, identifier-field and packet-count ablations, the 1-NN model and nearest-neighbour check, feature importances, figures), the notebook, and report sections 4.4 to 7. TODO: confirm.
 - **Shared:** README, report, code review, final run-all test.
 
 ## 10. Acknowledgments
@@ -172,8 +219,8 @@ Raw data and features are not stored in git; `data/README.md` explains where the
 
 - **Data and code we built on:** the pcapML version of netML Non-VPN from the nPrint benchmarks page; the ISCX VPN-nonVPN dataset (University of New Brunswick); the netML challenge. TODO: confirm the dataset terms.
 - **Papers:** see the references below. TODO: list any further sources actually read.
-- **Collaborators and other teams:** TODO (other teams using this dataset, the instructor's feedback on the proposal, office hours).
-- **AI tools:** Claude (Anthropic) was used to scaffold the repository, write and test the data pipeline (pcapML reader, nPrint feature extraction, loader, tests), draft the related-work paragraph and this report outline, and summarize the nPrint paper. Its output was run and checked by the team. TODO: add what Diya and Anusha used, and say which parts of the code each author can explain.
+- **Collaborators and other teams:** None
+- **AI tools:** Claude (Anthropic) was used to scaffold the repository, write and test the data pipeline (pcapML reader, nPrint feature extraction, loader, tests), draft the related-work paragraph and this report outline, and summarize the nPrint paper. Anusha used Claude Code for the analysis code (`src/analysis.py`, `src/importance.py`, the 1-NN model), the figures, the notebook and drafts of report sections 4.4 to 7. Its output was run and checked by the team. TODO: add what Diya used, and say which parts of the code each author can explain.
 
 ## References
 
