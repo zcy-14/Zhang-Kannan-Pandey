@@ -1,0 +1,8 @@
+true,audio,chat,email,file-transfer,p2p,tor,video
+audio,26613,58,12,1545,4,9,47
+chat,194,1048,4,12,7,0,3
+email,117,15,579,11,0,2,1
+file-transfer,3425,11,2,4542,9,2,38
+p2p,49,3,0,9,195,1,4
+tor,7,0,0,0,0,7,12
+video,115,4,0,6,2,8,857
