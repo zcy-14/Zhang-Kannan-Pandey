@@ -124,6 +124,7 @@ project/
   src/ config.py pcapng.py features.py data.py          # done (Phase 1)
        download_data.py build_features.py inspect_dataset.py
        splits.py metrics.py                              # done (Phase 2, Diya; random and session)
+       per_class.py                                      # per-class recall, gap and confusion matrices from saved predictions
        models.py autogluon_models.py                     # Phase 3: majority, rf, AutoGluon all run (7/18/31, both splits)
   tests/test_phase1.py test_phase2.py   # pytest tests/ (synthetic data, no dataset needed)
   data/                  # raw/ and features/ are git-ignored; see data/README.md
@@ -153,7 +154,7 @@ project/
 1. Baselines: majority class (score is 1/k by construction) and random forest (`src/models.py`; 200 trees, `class_weight="balanced"`, seed 0).
 2. The full random forest (118,766 x 8,960 int8 on the random split) stalled: memory use pushed the laptop into swap (about 9 to 10 GB), on the random split as well as the session split, so the split was not the cause. Fixes, both logged with a note in `results.csv`: train on a 40,000-row subsample (`--max-train 40000`), or keep only the first 4 packets (3,584 columns, `--n-packets 4`, logged as `rf_p4`) and train on every training row. The 4-packet columns are the main comparison, since most samples have 2 packets or fewer.
 3. IP/port ablation, random split, 40,000-row subsample: ports kept (the paper's setup, `rf_ports`) and IPs and ports kept (`rf_ip_port`). Keeping IPs and ports raises 7-class balanced accuracy from 0.444 to 0.520, which is the size of the host leak.
-4. AutoGluon (`src/autogluon_models.py`, version 1.6.3 with the lightgbm, catboost, xgboost and fastai extras): `medium_quality`, `eval_metric="balanced_accuracy"`, 20-minute limit per run, first 4 packets, trained on the split's train indices, test set scored once. The validation set is a random 25% of the train rows (decision in Section 9). Runs were launched in the background (`nohup`), 7-class first, then 18 and 31 with the same limit. Leaderboards are in `results/autogluon/leaderboard_p4_{gran}_{split}.csv`; saved predictors (2 GB) are git-ignored; test predictions are in `results/predictions/` (untracked).
+4. AutoGluon (`src/autogluon_models.py`, version 1.6.3 with the lightgbm, catboost, xgboost and fastai extras): `medium_quality`, `eval_metric="balanced_accuracy"`, 20-minute limit per run, first 4 packets, trained on the split's train indices, test set scored once. The validation set is a random 25% of the train rows (decision in Section 9). Runs were launched in the background (`nohup`), 7-class first, then 18 and 31 with the same limit. Leaderboards are in `results/autogluon/leaderboard_p4_{gran}_{split}.csv`; saved predictors (2 GB) are git-ignored; test predictions are in `results/predictions/` (the 12 `rf_p4_*` and `autogluon_p4_*` files, 9.8 MB, are committed; the majority and subsample-rf files stay untracked).
 5. Tests: 30 pass (`pytest tests/`), including the leakage check on the real split files.
 
 **Results** (balanced accuracy; matched = the random split scored on the classes the session split can score; seed 0, one run each; all use IPs dropped and ports dropped, 4 packets, full training set).
@@ -175,6 +176,14 @@ Macro-F1 is in `results/results.csv`. AutoGluon macro-F1: random .749 / .674 / .
 - The random-vs-session gap on matched classes is large at every granularity and for both models (0.23 to 0.52). The gap is the headline finding. Caveat: it mixes leakage between neighbouring samples with a shift in capture period, the session test set is only 3.4% of samples, and it is one seed, so the size of the gap is noisy.
 - A stronger model does not help on the session split: AutoGluon is far better than the random forest on the random split (7-class .716 vs .503), but on the session split the two end up close (.276 vs .284 at 7 classes; .180 vs .127 at 31). This points to the random split's score coming from nearby samples, not from features that carry over.
 - On the random split, AutoGluon at 4 packets with no IPs or ports comes close to the paper's numbers (7-class .716 vs the paper's 76.1 without payload; 18-class .640 vs 66.2; 31-class .562 vs 60.9). Remaining differences: 4 instead of 10 packets, ports dropped (the paper keeps them), our own feature code and split, and a 20-minute time limit.
+
+**Per-class analysis** (`python -m src.per_class`, no retraining): `results/per_class/per_class.csv` (recall, precision, F1, support and `in_session_eval` for each model, granularity, split and class), `per_class_gap.csv` (random vs session recall per session-evaluable class, largest drop first) and `confusion/` (12 count matrices, true label as rows). Recall means match `results.csv` for all 12 runs. Example: at 31 classes AutoGluon's recall drops most for `audio_voipbuster` (.86 to .04), `chat_icq` (.82 to .00) and `chat_aim` (.79 to .04).
+
+**Handoff to Phase 4** (2026-12-05).
+- Needs only committed files: `results/results.csv`, `results/per_class/`, `results/autogluon/leaderboard_p4_*.csv` and `results/predictions/{rf_p4,autogluon_p4}_*.csv`. Leaderboard numbers are in `src/config.py` (percent). Step 4.1 (core table, grouped bar chart, per-class losers) can start from these.
+- Needs the built data (git-ignored): `python -m src.download_data`, `python -m src.build_features`, `python -m src.splits`. Step 4.3 (feature importances) needs a refit, since no random forest is saved: `python -m src.models --models rf --n-packets 4`, then group `feature_importances_` by the field and packet in each column name (`p{packet}_{field}_{bit}`).
+- Step 4.2 (IP/port ablation) is not done on the session split: the `rf_ports` and `rf_ip_port` rows are random-split only, on a 40,000-row subsample.
+- Carry the caveats below into the report.
 
 **Caveats to state in the report.**
 - AutoGluon skipped some models because of memory (the swap was nearly full): `RandomForestGini` and `RandomForestEntr` in both 7-class runs, and random forest and extra-trees variants in some of the 18 and 31-class runs (the log shows 4 skips each for the random forest models and 3 each for the extra-trees models across the 18 and 31-class runs; per-run model sets are in the leaderboard CSVs and have not been compared). The best model was the weighted ensemble every time.
