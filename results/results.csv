@@ -25,4 +25,13 @@ rf_p4_matched,18,random,0.6616370909857522,0.7297254772784357,33.752293825149536
 rf_p4,18,session,0.4348177769618129,0.4208957743668996,46.3881893157959,11 classes scored; trained on 152958 of 152958 train rows
 rf_p4,31,random,0.5009688825549834,0.5525409605775188,34.925233125686646,31 classes scored; trained on 118766 of 118766 train rows
 rf_p4_matched,31,random,0.6045350896507118,0.6667848260806881,34.925233125686646,random split restricted to the 16 session eval classes; trained on 118766 of 118766 train rows
-rf_p4,31,session,0.12705037644482578,0.09383999848492122,43.4526162147522,16 classes scored; trained on 152958 of 152958 train rows
+rf_p4,31,session,0.1270503764448257,0.0938399984849212,43.4526162147522,16 classes scored; trained on 152958 of 152958 train rows
+autogluon_p4,7,random,0.7159820802454465,0.7487482044040601,1521.2366397380829,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=89074 val_rows=29692
+autogluon_p4_matched,7,random,0.7991034711411493,0.8360784030505896,1521.2366397380829,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=89074 val_rows=29692 matched to the 5 session eval classes
+autogluon_p4,7,session,0.2762795227467595,0.1584534795168333,1203.6799731254578,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=114718 val_rows=38240
+autogluon_p4,18,random,0.6396581468040304,0.6740456405552622,1270.891265630722,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=89074 val_rows=29692
+autogluon_p4_matched,18,random,0.7619927142748829,0.7984676463321118,1270.891265630722,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=89074 val_rows=29692 matched to the 11 session eval classes
+autogluon_p4,18,session,0.3931641403949824,0.2951892282022384,1202.7477340698242,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=114718 val_rows=38240
+autogluon_p4,31,random,0.5617368405166209,0.5421440363813791,1201.660159111023,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=89074 val_rows=29692
+autogluon_p4_matched,31,random,0.7020319400116346,0.6993230614958177,1201.660159111023,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=89074 val_rows=29692 matched to the 16 session eval classes
+autogluon_p4,31,session,0.18043332122292305,0.10444743984076663,1207.8416571617126,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=114718 val_rows=38240

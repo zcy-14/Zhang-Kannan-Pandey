@@ -4,7 +4,7 @@ scikit-learn
 matplotlib
 seaborn
 pyarrow
-autogluon.tabular
+autogluon.tabular[lightgbm,catboost,xgboost,fastai]
 jupyter
 pytest
 gdown

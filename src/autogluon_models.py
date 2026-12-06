@@ -3,6 +3,7 @@
 Usage (from the repo root, after src.build_features and src.splits; needs autogluon.tabular):
     python -m src.autogluon_models --granularities 7                 # random then session split
     python -m src.autogluon_models --granularities 7 --splits random
+    python -m src.autogluon_models --granularities 7 --n-packets 4   # first 4 packets only; logged as autogluon_p4
     python -m src.autogluon_models --granularities 7 --time-limit 600
     python -m src.autogluon_models --granularities 18 31             # same limit for fairness
     python -m src.autogluon_models --granularities 7 --max-train 20000   # smoke test; logs nothing
@@ -37,7 +38,22 @@ DEFAULT_TIME_LIMIT = 1200                     # seconds
 DEFAULT_PRESETS = "medium_quality"
 
 
-def run(granularity, split_kind, X, y, time_limit=DEFAULT_TIME_LIMIT, presets=DEFAULT_PRESETS, max_train=None):
+def validation_split(labels):
+    """Split train positions into (fit, validation), stratified on the 31-class label.
+
+    A label with a single training row cannot be stratified (it happens with --max-train
+    subsamples); those rows go to the fit part.
+    """
+    labels = np.asarray(labels)
+    values, counts = np.unique(labels, return_counts=True)
+    rare = np.isin(labels, values[counts < 2])
+    keep = np.flatnonzero(~rare)
+    fit, val = random_split(labels[keep])
+    return np.sort(np.concatenate([keep[fit], np.flatnonzero(rare)])), keep[val]
+
+
+def run(granularity, split_kind, X, y, time_limit=DEFAULT_TIME_LIMIT, presets=DEFAULT_PRESETS, max_train=None,
+        suffix=""):
     """Fit AutoGluon for one (granularity, split), score the test set, log and save."""
     from autogluon.tabular import TabularPredictor     # imported here: heavy and optional
 
@@ -47,7 +63,7 @@ def run(granularity, split_kind, X, y, time_limit=DEFAULT_TIME_LIMIT, presets=DE
     train = s.train
     if max_train is not None and max_train < len(train):
         train = np.sort(np.random.default_rng(SEED).choice(train, max_train, replace=False))
-    fit_pos, val_pos = random_split(y31[train])          # stratified on the 31-class label
+    fit_pos, val_pos = validation_split(y31[train])
     fit_idx, val_idx = train[fit_pos], train[val_pos]
 
     def frame(idx):
@@ -55,7 +71,7 @@ def run(granularity, split_kind, X, y, time_limit=DEFAULT_TIME_LIMIT, presets=DE
         df["label"] = y[idx]
         return df
 
-    path = MODEL_DIR / f"{granularity}_{split_kind}"
+    path = MODEL_DIR / f"{granularity}_{split_kind}{suffix}"
     shutil.rmtree(path, ignore_errors=True)
     start = time.time()
     predictor = TabularPredictor(label="label", eval_metric="balanced_accuracy", path=str(path))
@@ -67,18 +83,18 @@ def run(granularity, split_kind, X, y, time_limit=DEFAULT_TIME_LIMIT, presets=DE
     best = predictor.model_best
     notes = (f"time_limit={time_limit}s preset={presets} best={best} "
              f"fit_rows={len(fit_idx)} val_rows={len(val_idx)}")
-    scored = [("autogluon", evaluate(y[s.test], y_pred), notes)]
+    scored = [(f"autogluon{suffix}", evaluate(y[s.test], y_pred), notes)]
     if split_kind == "random":
         eval_classes = load_split(granularity, "session").eval_classes
-        scored.append(("autogluon_matched", evaluate(y[s.test], y_pred, labels=eval_classes),
+        scored.append((f"autogluon{suffix}_matched", evaluate(y[s.test], y_pred, labels=eval_classes),
                        f"{notes} matched to the {len(eval_classes)} session eval classes"))
     if max_train is None:
         AUTOGLUON_DIR.mkdir(parents=True, exist_ok=True)
         predictor.leaderboard(silent=True).to_csv(
-            AUTOGLUON_DIR / f"leaderboard_{granularity}_{split_kind}.csv", index=False)
+            AUTOGLUON_DIR / f"leaderboard{suffix}_{granularity}_{split_kind}.csv", index=False)
         for name, m, note in scored:
             log_result(name, granularity, split_kind, m["balanced_acc"], m["macro_f1"], seconds, note)
-        save_predictions("autogluon", granularity, split_kind, s.test, y[s.test], y_pred)
+        save_predictions(f"autogluon{suffix}", granularity, split_kind, s.test, y[s.test], y_pred)
     return {"seconds": seconds, "scored": scored, "best": best}
 
 
@@ -88,6 +104,8 @@ def main():
     parser.add_argument("--splits", nargs="+", default=list(SPLIT_TYPES))
     parser.add_argument("--time-limit", type=int, default=DEFAULT_TIME_LIMIT)
     parser.add_argument("--presets", default=DEFAULT_PRESETS)
+    parser.add_argument("--n-packets", type=int, default=None,
+                        help="use only the first N packets' columns (default: all 10); logged as autogluon_pN")
     parser.add_argument("--max-train", type=int, default=None,
                         help="train on a subsample of this many samples; nothing is logged")
     args = parser.parse_args()
@@ -97,8 +115,12 @@ def main():
 
     for gran in args.granularities:
         X, y, _ = load_data(gran)
+        suffix = ""
+        if args.n_packets is not None:        # columns are named p{packet}_{field}_{bit}
+            X = X[[c for c in X.columns if int(c.split("_")[0][1:]) < args.n_packets]]
+            suffix = f"_p{args.n_packets}"
         for split_kind in args.splits:
-            out = run(gran, split_kind, X, y, args.time_limit, args.presets, args.max_train)
+            out = run(gran, split_kind, X, y, args.time_limit, args.presets, args.max_train, suffix)
             for name, m, _ in out["scored"]:
                 print(f"{name:<18} {gran:>2}-class {split_kind:<8} BA {m['balanced_acc']:.3f}  "
                       f"macro-F1 {m['macro_f1']:.3f}  ({out['seconds']:.0f}s, best {out['best']})")
