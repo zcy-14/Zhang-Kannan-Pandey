@@ -67,12 +67,19 @@ Whole bursts go to the test set. For each 31-class label with two or more bursts
 The proxy has real costs, which we report next to every session-split number:
 
 - Most classes come from very few bursts: 28 of 31 classes have 3 or fewer, and 19 occur on a single day.
-- The session test set is small and uneven. It holds 3.4% of samples (5,397), not 25%, and it can score only 5 of 7, 11 of 18 and 16 of 31 classes. Audio is 72% of the test samples. <!-- TODO: re-check these numbers against splits/summary.csv after running `python -m src.splits`. -->
+- The session test set is small and uneven. It holds 3.4% of samples (5,397), not 25%, and it can score only 5 of 7, 11 of 18 and 16 of 31 classes. Audio is 72% of the test samples (3,875 of 5,397), and the 7-class categories P2P and tor have a single burst each, so they cannot be scored at all.
 - To compare like with like, we also score the random split on only the classes the session split can evaluate, and we report the random split on all classes as the number comparable to the leaderboard.
 
 ### 4.4 Models
 
-A majority-class baseline; a random forest, which runs everywhere; and AutoGluon, run on the 7-class problem first and then time-boxed at 18 and 31 classes with the same time limit for every run. <!-- TODO: fill in the actual model settings (trees, depth, class weights, AutoGluon preset and time limit) from the notebook. -->
+Every model is trained on a split's training indices and scored once on its test indices, with seed 0 throughout.
+
+- **Majority class.** Always predicts the most frequent training label. Its balanced accuracy is 1/k for k scored classes, which is the floor every other number should be read against.
+- **Random forest** (scikit-learn): 200 trees, `class_weight="balanced"`, otherwise default settings (unlimited depth, square-root feature sampling). It is the model that runs everywhere.
+- **AutoGluon** 1.6.3 (`TabularPredictor`): `medium_quality` preset, `eval_metric="balanced_accuracy"`, a 20-minute time limit for every run (7 classes first, then 18 and 31 with the same limit). AutoGluon needs a validation set, so it holds out a stratified random 25% of the training rows. On the session split this puts rows from the same burst in both its fit and validation parts, which makes its model selection somewhat optimistic; the test set is not touched. We rejected a whole-burst validation hold-out because it left only 128 samples from 2 of 7 classes. Every run finished within the limit, and the best model was always the weighted ensemble. Some random-forest and extra-trees members were skipped for lack of memory (listed in `results/autogluon/leaderboard_p4_*.csv`).
+- **1-nearest neighbour** on Hamming distance (the number of bit positions where two samples differ). It has no parameters to tune, and it answers a direct question: does each test sample have a very similar training sample with the same label?
+
+**Packets per model.** The full matrix (10 packets, 8,960 columns after dropping IPs and ports) did not fit in memory for the random forest and AutoGluon on the laptop that ran Phase 3; it pushed the machine into swap. The headline models therefore use the first 4 packets (3,584 columns) and every training row; 82% of samples have 2 packets or fewer, so 4 packets keeps all packets of most samples. We later reran the random forest with all 10 packets on a larger machine (Section 6.3).
 
 ## 5. Results
 
@@ -106,9 +113,23 @@ TODO: per-class recall under both splits and a confusion matrix for the worst-af
 
 TODO: random-forest feature importances aggregated by header field and by packet position (`figures/importance.png`). Does the model lean on a few fields or on the whole representation? This addresses our learning objective: does the model or the nPrint representation drive accuracy?
 
-### 6.2 Keeping ports
+### 6.2 Keeping ports and IP addresses
 
-TODO (cut first if short of time): rerun the random forest with ports kept, which is the paper's setup, and compare. This shows how much of the accuracy depends on port numbers.
+We reran the random forest (4 packets, full training set, both splits) with ports kept, which is the paper's setup, and with IP addresses and ports both kept.
+
+*Table 3. Random forest, balanced accuracy (%) at 7 / 18 / 31 classes. Source: `results/analysis/ablation.csv`.*
+
+| Features | Random split, all classes | Random split, matched classes | Session split |
+|---|---|---|---|
+| IPs and ports dropped (our default) | 50.3 / 54.1 / 50.1 | 56.6 / 66.2 / 60.5 | 28.4 / 43.5 / 12.7 |
+| Ports kept (the paper's setup) | 62.5 / 60.9 / 58.2 | 68.6 / 73.3 / 69.5 | 33.9 / 44.6 / 16.6 |
+| IPs and ports kept | 75.4 / 67.7 / 63.9 | 85.3 / 82.6 / 77.9 | 35.6 / 43.6 / 17.0 |
+
+On the random split, ports add 7 to 12 points and IP addresses add another 6 to 13. On the session split, ports add 1 to 6 points and IP addresses add essentially nothing (−1.0 to +1.7). In other words, addresses and ports are worth a lot when the test samples come from the same captures as the training samples, and little when they come from a different capture of the same application. That is what one expects if the model is recognizing servers and hosts rather than applications. It supports the choice to drop these fields, and it means that the paper's setup (ports kept) adds some of this leak to the published random-split numbers. These are single runs; the intervals in Table 2 are 1 to 3 points wide on either side, so differences of a point or two here are within noise.
+
+### 6.3 Packets per sample
+
+The paper uses the first 10 packets of each sample; our headline models use 4 (Section 4.4). On the larger machine we reran the random forest with all 10 packets (IPs and ports dropped). On the random split it gains 15, 7 and 8 points at 7, 18 and 31 classes (65.2 / 61.4 / 58.3 over all classes). On the session split it gains much less: +5.6, −0.6 and +3.0 points (34.0 / 42.9 / 15.7). The matched gap stays large (34.4, 30.3 and 53.8 points). So 4 packets cost the random forest a good part of its random-split score, but the headline finding does not depend on the packet count. We did not rerun AutoGluon with 10 packets.
 
 ## 7. Discussion and limitations
 

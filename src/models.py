@@ -8,6 +8,7 @@ Usage (from the repo root, after src.build_features and src.splits):
     python -m src.models --models rf --max-train 40000 --features all     # IPs and ports kept (leak)
     python -m src.models --models rf --n-packets 4                        # first 4 packets only, full train set
     python -m src.models --models rf --max-train 5000 --no-log   # quick check; logs nothing
+    python -m src.models --models knn1 --n-packets 4      # 1-nearest neighbour, Hamming distance
 
 Every run trains on a split's train indices and scores its test indices (the random split and
 the session split, see src/splits.py). Rows go to results/results.csv; a model name may carry
@@ -46,6 +47,48 @@ class MajorityClass:
         return np.full(len(X), self.majority_, dtype=object)
 
 
+class HammingOneNN:
+    """1-nearest-neighbour classifier on Hamming distance: the number of positions where two
+    nPrint vectors differ (each position is -1, 0 or 1, so -1 vs 0 counts as one difference).
+
+    Distances come from one-hot encoding each position and a matrix product (agreements =
+    onehot(test) @ onehot(train).T), in chunks of test rows. Columns that are constant in the
+    training set cannot change which neighbour is nearest, so they are left out of the product
+    and added back to the reported distance. Ties go to the lowest training index. After
+    predict, `distance_` holds each test row's distance to its nearest training row and
+    `neighbour_` that row's position in the training set.
+    """
+
+    def __init__(self, chunk=1000):
+        self.chunk = chunk
+
+    @staticmethod
+    def _onehot(X):
+        return np.concatenate([X == v for v in (-1, 0, 1)], axis=1).astype(np.float32)
+
+    def fit(self, X, y):
+        X = np.asarray(X)
+        self.y_ = np.asarray(y)
+        self.keep_ = X.min(axis=0) != X.max(axis=0)
+        self.const_ = X[0, ~self.keep_]
+        self.train_ = self._onehot(X[:, self.keep_])
+        return self
+
+    def predict(self, X):
+        X = np.asarray(X)
+        n_kept = int(self.keep_.sum())
+        neighbours, distances = [], []
+        for start in range(0, len(X), self.chunk):
+            agree = self._onehot(X[start:start + self.chunk, self.keep_]) @ self.train_.T
+            nn = agree.argmax(axis=1)
+            neighbours.append(nn)
+            distances.append(n_kept - agree[np.arange(len(nn)), nn])
+        self.neighbour_ = np.concatenate(neighbours)
+        self.distance_ = (np.concatenate(distances).astype(int)
+                          + (X[:, ~self.keep_] != self.const_).sum(axis=1))
+        return self.y_[self.neighbour_]
+
+
 def make_model(name):
     """`name` is a model plus an optional feature-set suffix, e.g. "rf" or "rf_ports"."""
     base = name.split("_")[0]
@@ -53,7 +96,9 @@ def make_model(name):
         return MajorityClass()
     if base == "rf":
         return RandomForestClassifier(**RF_PARAMS)
-    raise ValueError(f"unknown model {name!r}; choose from majority, rf")
+    if base == "knn1":
+        return HammingOneNN()
+    raise ValueError(f"unknown model {name!r}; choose from majority, rf, knn1")
 
 
 FEATURE_SETS = {            # name suffix, load_data(drop_ip_port=...)

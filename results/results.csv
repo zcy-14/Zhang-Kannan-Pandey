@@ -4,19 +4,10 @@ rf,18,random,0.4578524433620859,0.5327208289938382,22.369612216949463,18 classes
 rf,31,random,0.4320659124031782,0.4981740970865092,22.90642213821411,31 classes scored; trained on 40000 of 118766 train rows
 rf_ports,7,random,0.4247608880288398,0.4853217945446675,20.080677032470703,7 classes scored; trained on 40000 of 118766 train rows
 rf_ports,18,random,0.4245079612378238,0.50035640312817,21.859734058380127,18 classes scored; trained on 40000 of 118766 train rows
-rf_ports,31,random,0.3938201021290262,0.4569568130121951,23.451348066329956,31 classes scored; trained on 40000 of 118766 train rows
-rf_ip_port,7,random,0.5203750859043075,0.5681753145497018,20.681078910827637,7 classes scored; trained on 40000 of 118766 train rows
+rf_ports,31,random,0.3938201021290262,0.4569568130121951,23.45134806632996,31 classes scored; trained on 40000 of 118766 train rows
+rf_ip_port,7,random,0.5203750859043075,0.5681753145497018,20.68107891082764,7 classes scored; trained on 40000 of 118766 train rows
 rf_ip_port,18,random,0.495301068101541,0.5640939040474521,23.62080717086792,18 classes scored; trained on 40000 of 118766 train rows
 rf_ip_port,31,random,0.4751330299868937,0.5286977407707202,28.237919092178345,31 classes scored; trained on 40000 of 118766 train rows
-majority,7,random,0.1428571428571428,0.1190725240403334,3.1361820697784424,7 classes scored; trained on 118766 of 118766 train rows
-majority_matched,7,random,0.2,0.1674093800858115,3.1361820697784424,random split restricted to the 5 session eval classes; trained on 118766 of 118766 train rows
-majority,7,session,0.2,0.1671699741156169,2.756950855255127,5 classes scored; trained on 152958 of 152958 train rows
-majority,18,random,0.0555555555555555,0.0288832808881411,3.2297651767730713,18 classes scored; trained on 118766 of 118766 train rows
-majority_matched,18,random,0.0909090909090909,0.047863918604491,3.2297651767730713,random split restricted to the 11 session eval classes; trained on 118766 of 118766 train rows
-majority,18,session,0.0909090909090909,0.0207954172509472,2.717736005783081,11 classes scored; trained on 152958 of 152958 train rows
-majority,31,random,0.032258064516129,0.0144214161256157,3.1244328022003174,31 classes scored; trained on 118766 of 118766 train rows
-majority_matched,31,random,0.0625,0.0288882692892629,3.1244328022003174,random split restricted to the 16 session eval classes; trained on 118766 of 118766 train rows
-majority,31,session,0.0625,0.0330516559901867,2.654299020767212,16 classes scored; trained on 152958 of 152958 train rows
 rf_p4,7,random,0.5033791678964515,0.567912407258819,30.77083969116211,7 classes scored; trained on 118766 of 118766 train rows
 rf_p4_matched,7,random,0.5660335170473694,0.636182167269783,30.77083969116211,random split restricted to the 5 session eval classes; trained on 118766 of 118766 train rows
 rf_p4,7,session,0.2842737885476263,0.1830202238500016,38.54783320426941,5 classes scored; trained on 152958 of 152958 train rows
@@ -34,4 +25,40 @@ autogluon_p4_matched,18,random,0.7619927142748829,0.7984676463321118,1270.891265
 autogluon_p4,18,session,0.3931641403949824,0.2951892282022384,1202.7477340698242,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=114718 val_rows=38240
 autogluon_p4,31,random,0.5617368405166209,0.5421440363813791,1201.660159111023,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=89074 val_rows=29692
 autogluon_p4_matched,31,random,0.7020319400116346,0.6993230614958177,1201.660159111023,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=89074 val_rows=29692 matched to the 16 session eval classes
-autogluon_p4,31,session,0.18043332122292305,0.10444743984076663,1207.8416571617126,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=114718 val_rows=38240
+autogluon_p4,31,session,0.180433321222923,0.1044474398407666,1207.8416571617126,time_limit=1200s preset=medium_quality best=WeightedEnsemble_L2 fit_rows=114718 val_rows=38240
+rf_ports_p4,7,random,0.6246161360820057,0.590845494074082,18.99734902381897,7 classes scored; trained on 118766 of 118766 train rows
+rf_ports_p4_matched,7,random,0.6859273709451056,0.668225210366832,18.99734902381897,random split restricted to the 5 session eval classes; trained on 118766 of 118766 train rows
+rf_ports_p4,7,session,0.3389450574994009,0.1752512557434804,24.801987171173096,5 classes scored; trained on 152958 of 152958 train rows
+rf_ports_p4,18,random,0.6094556075470992,0.6137092991513671,14.99124240875244,18 classes scored; trained on 118766 of 118766 train rows
+rf_ports_p4_matched,18,random,0.7329127573244314,0.7210710003967264,14.99124240875244,random split restricted to the 11 session eval classes; trained on 118766 of 118766 train rows
+rf_ports_p4,18,session,0.4462047849015935,0.3870196271504982,21.09370875358581,11 classes scored; trained on 152958 of 152958 train rows
+majority,7,random,0.1428571428571428,0.1190725240403334,2.9643595218658447,7 classes scored; trained on 118766 of 118766 train rows
+majority_matched,7,random,0.2,0.1674093800858115,2.9643595218658447,random split restricted to the 5 session eval classes; trained on 118766 of 118766 train rows
+majority,7,session,0.2,0.1671699741156169,2.2294564247131348,5 classes scored; trained on 152958 of 152958 train rows
+rf_ports_p4,31,random,0.5821912451780935,0.5671470745748689,17.14091658592224,31 classes scored; trained on 118766 of 118766 train rows
+rf_ports_p4_matched,31,random,0.6946980414902598,0.6615139946936125,17.14091658592224,random split restricted to the 16 session eval classes; trained on 118766 of 118766 train rows
+rf_ports_p4,31,session,0.1664235489697121,0.1061928197419479,19.876705646514893,16 classes scored; trained on 152958 of 152958 train rows
+majority,18,random,0.0555555555555555,0.0288832808881411,8.102720737457275,18 classes scored; trained on 118766 of 118766 train rows
+majority_matched,18,random,0.0909090909090909,0.047863918604491,8.102720737457275,random split restricted to the 11 session eval classes; trained on 118766 of 118766 train rows
+majority,18,session,0.0909090909090909,0.0207954172509472,2.1636955738067627,11 classes scored; trained on 152958 of 152958 train rows
+majority,31,random,0.032258064516129,0.0144214161256157,2.319764852523804,31 classes scored; trained on 118766 of 118766 train rows
+majority_matched,31,random,0.0625,0.0288882692892629,2.319764852523804,random split restricted to the 16 session eval classes; trained on 118766 of 118766 train rows
+majority,31,session,0.0625,0.0330516559901867,7.789306640625,16 classes scored; trained on 152958 of 152958 train rows
+rf_ip_port_p4,7,random,0.7538062803288467,0.6922448161352416,31.52126407623291,7 classes scored; trained on 118766 of 118766 train rows
+rf_ip_port_p4_matched,7,random,0.8529415245558762,0.786198179734345,31.52126407623291,random split restricted to the 5 session eval classes; trained on 118766 of 118766 train rows
+rf_ip_port_p4,7,session,0.3561491872811159,0.1868370690845956,40.17431664466858,5 classes scored; trained on 152958 of 152958 train rows
+rf_ip_port_p4,18,random,0.6765265373182758,0.6652871685014962,22.926522493362427,18 classes scored; trained on 118766 of 118766 train rows
+rf_ip_port_p4_matched,18,random,0.8258226400171189,0.7919082237395358,22.926522493362427,random split restricted to the 11 session eval classes; trained on 118766 of 118766 train rows
+rf_ip_port_p4,18,session,0.4363741475987316,0.3586436180563061,26.55853009223938,11 classes scored; trained on 152958 of 152958 train rows
+rf_ip_port_p4,31,random,0.6393677362345077,0.6143807812282036,20.66565108299256,31 classes scored; trained on 118766 of 118766 train rows
+rf_ip_port_p4_matched,31,random,0.7789399848586557,0.7339806691704855,20.66565108299256,random split restricted to the 16 session eval classes; trained on 118766 of 118766 train rows
+rf_ip_port_p4,31,session,0.1701698797602683,0.111519799465212,27.31108593940735,16 classes scored; trained on 152958 of 152958 train rows
+rf_p10,7,random,0.6515405733660281,0.6321380309306035,44.19177937507629,7 classes scored; trained on 118766 of 118766 train rows
+rf_p10_matched,7,random,0.6835980051881245,0.6663702280103923,44.19177937507629,random split restricted to the 5 session eval classes; trained on 118766 of 118766 train rows
+rf_p10,7,session,0.3395359621909095,0.1772875921579369,67.3158540725708,5 classes scored; trained on 152958 of 152958 train rows
+rf_p10,18,random,0.613836011534061,0.6122737904341321,28.323103189468384,18 classes scored; trained on 118766 of 118766 train rows
+rf_p10_matched,18,random,0.7315986144325799,0.7211556724884587,28.323103189468384,random split restricted to the 11 session eval classes; trained on 118766 of 118766 train rows
+rf_p10,18,session,0.4285885241141488,0.3834675049905089,34.438509702682495,11 classes scored; trained on 152958 of 152958 train rows
+rf_p10,31,random,0.583408003590052,0.5674034497801842,27.60223364830017,31 classes scored; trained on 118766 of 118766 train rows
+rf_p10_matched,31,random,0.6953165071345921,0.6682689817973653,27.60223364830017,random split restricted to the 16 session eval classes; trained on 118766 of 118766 train rows
+rf_p10,31,session,0.15718104091572194,0.10324639272108843,40.20649242401123,16 classes scored; trained on 152958 of 152958 train rows

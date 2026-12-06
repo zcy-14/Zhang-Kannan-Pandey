@@ -125,8 +125,10 @@ project/
        download_data.py build_features.py inspect_dataset.py
        splits.py metrics.py                              # done (Phase 2, Diya; random and session)
        per_class.py                                      # per-class recall, gap and confusion matrices from saved predictions
-       models.py autogluon_models.py                     # Phase 3: majority, rf, AutoGluon all run (7/18/31, both splits)
-  tests/test_phase1.py test_phase2.py   # pytest tests/ (synthetic data, no dataset needed)
+       models.py autogluon_models.py                     # Phase 3: majority, rf, AutoGluon all run (7/18/31, both splits); knn1 added in Phase 4
+       analysis.py importance.py                         # Phase 4: core table, intervals, plots, distance check; feature importances
+  tests/test_phase1.py test_phase2.py test_phase4.py   # pytest tests/ (synthetic data, no dataset needed)
+  3-Unsupervised-Learning.ipynb   # an earlier course assignment, kept as the style reference for notebook.ipynb (see 9c)
   data/                  # raw/ and features/ are git-ignored; see data/README.md
   splits/                # saved indices
   results/results.csv
@@ -136,7 +138,7 @@ project/
 
 ## 9. Decisions
 
-- **Evaluation splits, reinstated 2026-12-05: random 75/25 and the session (burst) split, as the instructor asked.** We briefly dropped the session split (commit `64df1a5`) while debugging slow random forest runs, then restored it once it was clear the split was not the cause: the stalled runs were full-size (8,960 columns) fits that paged to swap, and they stalled the same way on the random split; the session train set is actually larger (152,830 rows vs 118,766). The runs became fast by shrinking the data (40,000-row subsample, then the first 4 packets' columns), not by changing the split. The decisions below on the burst proxy, split method, small session test set and matched classes stand.
+- **Evaluation splits, reinstated 2026-12-05: random 75/25 and the session (burst) split, as the instructor asked.** We briefly dropped the session split (commit `64df1a5`) while debugging slow random forest runs, then restored it once it was clear the split was not the cause: the stalled runs were full-size (8,960 columns) fits that paged to swap, and they stalled the same way on the random split; the session train set is actually larger (152,958 rows vs 118,766). The runs became fast by shrinking the data (40,000-row subsample, then the first 4 packets' columns), not by changing the split. The decisions below on the burst proxy, split method, small session test set and matched classes stand.
 - **Session definition (Step 1.3), decided 2026-12-05: the burst proxy.** The dataset has no session or capture identifier, so `groups` = `load_data(..., group_by="burst")` (`capture_bursts` in `src/data.py`): samples of one 31-class label sorted by start time, a new burst after a gap of more than 10 minutes. This is inferred from timestamps, not supplied, and the report must say so. Consequence: 28 of 31 classes have 3 or fewer bursts, so classes that land only in train or only in test under the session split must be recorded and reported (Step 2.2), never dropped silently. Treat the session-split gap as a lower bound on leakage, since a burst can still contain several true sessions.
 - **Packets per sample (Step 1.4), decided 2026-12-05: keep 10** (`features.N_PACKETS`), matching the paper's Table 1 for netML Non-VPN (the paper's example commands use 5, which contradicts its table). No payload bytes (`PAYLOAD_BYTES = 0`, the paper's setting for 18 and 31 classes); the published 7-class 81.9 adds 10 payload bytes per packet, so a 7-class comparison against 81.9 needs `PAYLOAD_BYTES = 10` (the 76.1 in the paper matches our default). Most columns are padding (median sample has 2 packets), which makes the matrix large (158,355 x 8,960 int8 after dropping IP/port); subsample if a model is too slow on a laptop, and say so.
 - **Split method (Step 2.2), decided 2026-12-05 (Diya to confirm):** keep the custom per-label burst search in `src/splits.py` instead of the plan's `StratifiedGroupKFold`. Whole bursts go to test per 31-class label so the share is closest to 25%, keeping at least one burst in train; single-burst labels go entirely to train ("train only", listed in `splits/summary.csv`, never silently dropped). Splits are built once on the 31-class label and reused at 7 and 18 classes. On our burst groups `StratifiedGroupKFold` (4 folds, shuffled, seed 0) gave a test fold of 0.05% of samples covering 3 classes, so it is not usable here.
@@ -190,6 +192,54 @@ Macro-F1 is in `results/results.csv`. AutoGluon macro-F1: random .749 / .674 / .
 - The session split's AutoGluon model selection is somewhat optimistic (random validation hold-out).
 - Random forest rows without `_p4` (`rf`, `rf_ports`, `rf_ip_port`) trained on a 40,000-row subsample and cover the random split only, so they do not compare with the `_p4` rows.
 
+## 9c. Phase 4 analysis: progress (2026-12-06, in progress)
+
+**Who and where.** Anusha took over all of Phase 4, including Step 4.1 (planned for Diya) and Step 4.3 (planned for Chengyue); update Team contributions in the report to match. Phase 4 runs on Anusha's Windows machine (34 GB RAM, 12 cores, Python 3.12, scikit-learn 1.9.1, AutoGluon 1.6.3) with the data, features and splits built locally. Phase 3 ran on a smaller laptop, so the full 10-packet random forest now fits in memory. AutoGluon was not rerun.
+
+**Decisions.**
+- **Notebook at the end (Phase 5), not now.** Results were still changing. Instead `src/analysis.py` has one function per table or figure, so each notebook section can be a markdown cell, a one-line call and an interpretation cell. `3-Unsupervised-Learning.ipynb` is not stray: it is the team's style reference for the finished notebook (title and overview, numbered sections, short code cells with text around them, acknowledgments at the end).
+- **Confidence intervals:** 95% bootstrap intervals on balanced accuracy from the saved predictions, resampling test rows within each true class (2,000 draws, seed 0). Gap intervals bootstrap the random and session test sets independently. They cover test-set sampling only, not the training seed or the clustering of test rows into a few bursts, so they understate the real uncertainty, most of all for the session split. Say so in the report.
+- **Ablations at 4 packets on the full training set, both splits** (`rf_ports_p4`, `rf_ip_port_p4`), so they compare directly with `rf_p4`. The older 40,000-row `rf`, `rf_ports` and `rf_ip_port` rows stay in `results.csv` but are not used in the report.
+- **Extra run: random forest with all 10 packets** (`rf_p10`, full training set, both splits; 30 to 70 s per run here).
+- **Extra model: 1-nearest neighbour** (`knn1`, `HammingOneNN` in `src/models.py`): Hamming distance computed as a one-hot matrix product in chunks; constant training columns are left out of the product and added back to the distance; ties go to the lowest training index. It is the Step 3.5 stretch model and also the leakage check below. Written and tested against brute force; **not yet run on the data.**
+- **Charts** follow the dataviz skill's reference palette (blue / aqua / orange for random-all / random-matched / session, validated for colour-blind separation; blue ramp for heatmaps). The figures are static PNGs.
+- **Prediction files in git:** only those `src/analysis.py` reads (`majority_*`, `rf_p4_*`, `autogluon_p4_*`, later `knn1_p4_*`). The ablation and `rf_p10` predictions are git-ignored (re-created by `src.models`); their scores are in `results.csv`. The majority predictions were regenerated here (same scores as before) because the core table bootstraps every model.
+
+**Results so far.** Balanced accuracy in percent, 95% bootstrap interval in brackets, all with IPs and ports dropped and 4 packets (`results/analysis/core_table.csv`, `python -m src.analysis`).
+
+| Classes | Model | Random, all | Random, matched | Session | Gap (matched minus session) |
+|---|---|---|---|---|---|
+| 7 | rf_p4 | 50.3 [49.2, 51.4] | 56.6 [55.6, 57.7] | 28.4 [26.8, 30.1] | 28.2 [26.3, 30.1] |
+| 7 | autogluon_p4 | 71.6 [69.0, 74.1] | 79.9 [79.1, 80.8] | 27.6 [26.0, 29.2] | 52.3 [50.4, 54.2] |
+| 18 | rf_p4 | 54.1 [52.3, 55.8] | 66.2 [63.9, 68.3] | 43.5 [41.4, 45.5] | 22.7 [19.8, 25.9] |
+| 18 | autogluon_p4 | 64.0 [62.2, 65.7] | 76.2 [74.0, 78.5] | 39.3 [37.0, 41.7] | 36.9 [33.7, 40.1] |
+| 31 | rf_p4 | 50.1 [48.4, 51.8] | 60.5 [58.0, 62.9] | 12.7 [11.5, 14.0] | 47.7 [44.9, 50.5] |
+| 31 | autogluon_p4 | 56.2 [54.4, 58.0] | 70.2 [67.9, 72.5] | 18.0 [15.9, 20.4] | 52.2 [48.9, 55.3] |
+
+Every gap interval is far from zero. Majority-class gaps are 0 by construction.
+
+Random-forest variants (balanced accuracy, fractions; `results/analysis/ablation.csv`):
+
+| Variant | Random, all (7 / 18 / 31) | Random, matched (7 / 18 / 31) | Session (7 / 18 / 31) |
+|---|---|---|---|
+| rf_p4 (IPs and ports dropped) | .503 / .541 / .501 | .566 / .662 / .605 | .284 / .435 / .127 |
+| rf_ports_p4 (ports kept, the paper's setup) | .625 / .609 / .582 | .686 / .733 / .695 | .339 / .446 / .166 |
+| rf_ip_port_p4 (IPs and ports kept) | .754 / .677 / .639 | .853 / .826 / .779 | .356 / .436 / .170 |
+| rf_p10 (all 10 packets) | .652 / .614 / .583 | .684 / .732 / .695 | .340 / .429 / .157 |
+
+**What these say (draft, for report sections 5 and 6).**
+- Keeping ports raises random-split balanced accuracy by 8 to 12 points; keeping IPs and ports too raises it by 14 to 25 points. On the session split the same features add only 0 to 7 points. Ports and addresses mostly help when train and test share captures, which is the instructor's "leak, not a feature" point, now measured on both splits. (Phase 3's 40,000-row subsample had shown ports lowering the score; on the full training set they raise it.)
+- All 10 packets help the random forest on the random split (+15, +7 and +8 points at 7 / 18 / 31 classes) but much less on the session split (+5.6, -0.6 and +3.0 points), so the gap stays large (matched gap .344 / .303 / .538). The 4-packet choice cost the headline random forest accuracy on the random split; the report must say so.
+- Exact copies are not the leak: under 1% of test rows have an identical feature vector in train on either split (0.1% random, 0.6% session; `results/analysis/duplicates.csv`), because the IP ID, checksums and TCP sequence numbers make almost every vector unique. Nearest-neighbour distance is the planned test instead.
+- Per-class (`figures/per_class_gap.png`): at 18 classes AutoGluon's recall falls to near zero on the session split for voipbuster, email, icq and aim, while hangouts, sftp and gmail hold up. In the session confusion matrix (`figures/confusion_autogluon_p4_18.png`) aim and icq are mostly predicted as hangouts or skype, and voipbuster as ftps (50%) or torrent (30%), both of which are train-only classes.
+
+**Files written.** `results/analysis/core_table.csv`, `ablation.csv`, `duplicates.csv`; `figures/gap.png`, `per_class_gap.png`, `confusion_autogluon_p4_18.png`, `confusion_rf_p4_18.png`. Report: §4.3 checked against `splits/summary.csv`, §4.4 written with the actual model settings. Tests: 35 pass.
+
+**Still to do in Phase 4.**
+1. Run `python -m src.models --models knn1 --n-packets 4`, then `python -m src.analysis` (adds `nn_distance.csv` and `figures/nn_distance.png`) and add `knn1_p4` to the core table.
+2. Run `python -m src.importance` (refit `rf_p4`, check it reproduces the logged score on this machine, write `figures/importance.png`).
+3. Write report sections 5 to 7 from these outputs.
+
 ## 10. Open questions
 
 **Resolved:**
@@ -205,4 +255,4 @@ Macro-F1 is in `results/results.csv`. AutoGluon macro-F1: random .749 / .674 / .
 - Dataset license and terms (UNB ISCX VPN-nonVPN) are still to be read; the benchmark page says "Disallowed Features: None", so dropping IPs and ports is our choice, not a benchmark rule.
 - Which other teams use this dataset? Share the loader and split.
 - ~~Does the compute budget allow AutoGluon on 31 classes?~~ Yes: with 4 packets and a 20-minute limit each run takes 20 to 25 minutes on the laptop (see Section 9b).
-- **Not yet run:** AutoGluon with all 10 packets (memory), ablations on the session split (ports, IP/port), several seeds, the official `nprint` binary check, k-NN or logistic regression.
+- **Not yet run:** AutoGluon with all 10 packets, several seeds, the official `nprint` binary check, logistic regression. (Done in Phase 4: ablations on the session split and the random forest with 10 packets; k-NN is written but not yet run, see 9c.)

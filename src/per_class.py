@@ -1,7 +1,7 @@
 """Per-class recall and confusion matrices from saved test-set predictions (Step 3.2, item 4).
 
 Usage (from the repo root, after the models have run and written results/predictions/):
-    python -m src.per_class                           # rf_p4 and autogluon_p4, all granularities
+    python -m src.per_class                           # knn1_p4, rf_p4 and autogluon_p4, all granularities
     python -m src.per_class --models rf_p4 --granularities 7
 
 Writes, with no retraining:
@@ -25,7 +25,7 @@ from src.metrics import PREDICTIONS_DIR, evaluate
 from src.splits import load_split
 
 OUT_DIR = RESULTS_DIR / "per_class"
-DEFAULT_MODELS = ("rf_p4", "autogluon_p4")
+DEFAULT_MODELS = ("knn1_p4", "rf_p4", "autogluon_p4")
 
 
 def main():

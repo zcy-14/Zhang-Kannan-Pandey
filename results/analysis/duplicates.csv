@@ -1,0 +1,3 @@
+n_packets,split,test_rows,distinct_test_vectors,share_in_train,share_in_train_same_label
+4,random,39589,39584,0.0005051908358382379,0.0
+4,session,5397,5397,0.00648508430609598,0.0

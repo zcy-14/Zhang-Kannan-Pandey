@@ -22,8 +22,14 @@ venv/
 splits/*
 !splits/.gitkeep
 
-# AutoGluon saved predictors
-results/autogluon/models/
-
 # AutoGluon saved predictors (about 2 GB)
 results/autogluon/models/
+
+# Test-set predictions: commit only the ones src/analysis.py reads. The ablation and
+# 10-packet predictions (rf_ports_p4, rf_ip_port_p4, rf_p10) are re-created by src.models in
+# about a minute per run; their scores are in results/results.csv.
+results/predictions/*
+!results/predictions/majority_*
+!results/predictions/rf_p4_*
+!results/predictions/autogluon_p4_*
+!results/predictions/knn1_p4_*
