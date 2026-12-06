@@ -17,34 +17,45 @@ minutes) and loads saved results for AutoGluon, the 1-NN model and the ablations
 report is [report/report.md](report/report.md).
 
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python3.12 -m venv .venv && source .venv/bin/activate   # Windows: py -3.12 -m venv .venv, then .venv\Scripts\activate
 pip install -r requirements.txt                      # versions pinned (see the comment in the file)
 jupyter notebook notebook.ipynb
 python -m pytest tests/                              # unit tests, synthetic data, ~15 s
 ```
 
+**Use Python 3.12** (the version we ran on). The pinned numpy, scikit-learn and
+matplotlib versions do not exist for Python 3.10, so `pip install` fails there. The
+default run needs about 8 GB of RAM and 3 GB of disk (raw data 57 MB, feature matrix
+1.6 GB, model outputs).
+
 ## Repo layout
 
 ```
 notebook.ipynb  entry point: runs the pipeline and shows every result
-src/        config.py data.py splits.py metrics.py models.py autogluon_models.py
-            analysis.py importance.py per_class.py (one function per table/figure)
+src/        config.py data.py pcapng.py features.py splits.py metrics.py models.py
+            autogluon_models.py analysis.py importance.py per_class.py
+            download_data.py build_features.py inspect_dataset.py
+tests/      unit tests (synthetic data, no download needed)
 data/       raw data and features (git-ignored; see data/README.md)
-splits/     saved train/test indices
-results/    results.csv
+splits/     train/test indices, rebuilt by src.splits (git-ignored)
+results/    results.csv, saved predictions, analysis tables
 figures/    plots for the report
-report/     written report
-final/      rubric and report template
+report/     written report (report.md) and related-work notes
+final/      course rubric and template
+ACKNOWLEDGMENTS.md  collaborators, sources and AI tools
 ```
 
 ## Conventions (the three contracts)
 
 - **Seed:** `SEED = 0` from `src/config.py`, everywhere.
 - **Granularity names:** the strings `"7"`, `"18"`, `"31"`.
-- **Data (owner: Chengyue):** `load_data(granularity, drop_ip_port=True)`
-  returns `X` (no IP/port columns), `y`, `groups` (session id).
+- **Data (owner: Chengyue):** `load_data(granularity, drop_ip_port=True, group_by="burst")`
+  returns `X` (no IP/port columns), `y`, `groups`. The dataset has no session ID,
+  so `groups` is a proxy: bursts of same-label samples with gaps of at most 10
+  minutes (see `data/README.md` and the report). The 31-class labels are the whole
+  `easy_medium_hard` strings.
 - **Splits (owner: Diya):** `splits/{granularity}_{random|session}.npz` with
-  `train` and `test` index arrays. Session splits assert that no group is in
+  `train` and `test` index arrays. Session splits assert that no burst is in
   both train and test.
 - **Results (owner: Diya):** each model appends one row to
   `results/results.csv` with columns
@@ -54,5 +65,5 @@ final/      rubric and report template
 
 ## Acknowledgments
 
-_To fill in: collaborators, other teams, outside sources, AI tools used
-(this scaffold was drafted with Claude Code)._
+See [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) for collaborators, outside sources and
+the AI tools we used, and the same section in the [report](report/report.md).

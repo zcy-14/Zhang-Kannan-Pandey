@@ -16,7 +16,7 @@ scripts below.
   recreated the raw packets with the netML authors' help. Their counts match the
   original "in the vast majority of cases", and the train/test split is not the
   original challenge's.
-- License/terms: see "Still open" below. Download date: 2026-12-05.
+- License/terms: citation required, see "Still open" below. Download date: 2026-12-05.
 
 ## How to get and build the data
 
@@ -46,19 +46,22 @@ Then `from src.data import load_data`; `X, y, groups = load_data("7")`.
 
 ### Labels
 
-| Granularity | Part of `easy_medium_hard` | Classes | Samples per class |
+| Granularity | Class name taken from `easy_medium_hard` | Classes | Samples per class |
 |---|---|---|---|
-| 7 (easy) | first | 7 | 109 to 113,150 |
-| 18 (medium) | second (the application) | 18 | 5 to 55,618 |
-| 31 (hard) | third | 31 | 5 to 45,588 |
+| 7 (easy) | first part | 7 | 109 to 113,150 |
+| 18 (medium) | second part (the application) | 18 | 5 to 55,618 |
+| 31 (hard) | the whole string | 31 | 5 to 45,588 |
 
 This follows the benchmark page's documented comment format (`labels_from_full`
 in `src/data.py`). The 7-class set matches the netML challenge (audio, chat,
 email, file transfer, tor, video, P2P). The 18-class set is by application (aim,
 facebook, hangouts, skype, youtube, ...), so it merges across categories and
-does not nest inside the 7 classes. That is by design, not a bug. The 31 third
-parts map one-to-one onto the full label strings, so the partition is the same
-either way.
+does not nest inside the 7 classes. That is by design, not a bug. The benchmark's
+"hard" label is the third part, which maps one-to-one onto the whole string, so the
+31 classes are the same either way. We name them by the whole string (for example
+`p2p_torrent_torrent`) because every saved prediction, split and table in this repo
+uses those names, and the random split depends on them: stratified sampling on the
+third part alone gives a different 25% test set.
 
 ### Session identifier (Step 1.3)
 
@@ -138,9 +141,13 @@ after dropping IP/port.
 
 ## Still open
 
-1. Dataset license: the benchmark site is Apache 2.0, but the data comes from
-   UNB's ISCX VPN-nonVPN. Read their terms, and cite the netML paper (Barut et
-   al., arXiv 2004.13006) and the nPrint paper (Holland et al., CCS '21).
+1. Dataset license: UNB's dataset index says its datasets may be redistributed,
+   republished and mirrored in any form if any use or redistribution cites the
+   dataset and its paper (Draper-Gil et al., ICISSP 2016). It names no specific
+   license, and we did not read the licensing note on the VPN-nonVPN download page,
+   so a teammate should check it. We do not commit the data (git-ignored) and cite
+   Draper-Gil et al., the netML paper (Barut et al., arXiv 2004.13006) and the nPrint
+   paper (Holland et al., CCS '21). The benchmark site is Apache 2.0.
 
 Decided: session definition = burst proxy (above); packets per sample = 10, as
 in the paper's Table 1 (see PROJECT_CONTEXT.md §9). With 10 packets most columns

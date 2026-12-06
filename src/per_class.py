@@ -64,7 +64,7 @@ def main():
     gap = gap.sort_values(["model", "granularity", "recall_drop"], ascending=[True, True, False])
     gap.to_csv(OUT_DIR / "per_class_gap.csv", index=False)
     print(f"wrote {len(table)} per-class rows, {len(gap)} gap rows and "
-          f"{len(list((OUT_DIR / 'confusion').glob('*.csv')))} confusion matrices to {OUT_DIR}")
+          f"{len(list((OUT_DIR / 'confusion').glob('*.csv')))} confusion matrices to results/per_class")
 
 
 if __name__ == "__main__":

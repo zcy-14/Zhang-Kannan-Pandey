@@ -28,9 +28,16 @@ def labels_from_full(label):
     third. The medium labels are applications, so one application can sit under
     several easy labels (facebook under chat, audio, video and tor) and 18 -> 7
     does not nest; that is how the benchmark defines them.
+
+    We name the 31 classes by the WHOLE string (e.g. ``p2p_torrent_torrent``)
+    rather than by the third part (``torrent``). The two are one-to-one, so the
+    classes are the same, but the full names are what every saved prediction,
+    split and table in this repo uses. Changing them would change the random
+    split (stratified sampling depends on the label names) and no longer match
+    the saved results.
     """
-    easy, medium, hard = label.split("_", 2)
-    return {"7": easy, "18": medium, "31": hard}
+    easy, medium, _hard = label.split("_", 2)
+    return {"7": easy, "18": medium, "31": label}
 
 
 def _parse_sample(fields, group_key):
