@@ -1,8 +1,7 @@
 # Reproducing nPrint for Application Identification (netML VPN-nonVPN)
 
-Team: Chengyue Zhang, Diya Kannan, Anusha Pandey. Background and plan:
-[PROJECT_CONTEXT.md](PROJECT_CONTEXT.md), [PROJECT_STEPS.md](PROJECT_STEPS.md).
-Grading rubric: [final/RUBRIC.md](final/RUBRIC.md).
+Team: Chengyue Zhang, Diya Kannan, Anusha Pandey. Full write-up:
+[report/report.md](report/report.md).
 
 Headline question: how much of the published balanced accuracy
 (81.9 / 66.2 / 60.9 at 7 / 18 / 31 classes) survives a session-level split?

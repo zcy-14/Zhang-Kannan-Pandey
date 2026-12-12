@@ -1,11 +1,12 @@
 """Download the netML VPN-nonVPN pcapML dataset into data/raw/.
 
 Usage (from the repo root):
-    python -m src.download_data --url "<Google Drive link from the benchmark page>"
+    python -m src.download_data
 
-The link is on https://nprint.github.io/benchmarks/application_identification/netml_vpn-nonvpn.html
-Once it is confirmed to work, paste it into DATA_URL below so a clean checkout
-needs no arguments. Files that already exist are not downloaded again.
+The Google Drive link from
+https://nprint.github.io/benchmarks/application_identification/netml_vpn-nonvpn.html
+is set in DATA_URL below, so no arguments are needed; pass --url to use a different
+link. Files that already exist are not downloaded again.
 """
 import argparse
 import re

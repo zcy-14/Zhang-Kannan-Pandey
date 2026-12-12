@@ -207,8 +207,6 @@ Raw data and features are not stored in git; `data/README.md` explains where the
 
 ## 9. Team contributions
 
-<!-- Drafted from the git history (who committed what) and the project plan. Each member: check your own line, fix anything wrong or missing (commits show who pushed, not always who wrote), then delete this comment. -->
-
 Our roles shifted a little from the plan in the proposal as work moved between us, so this lists what each of us actually did.
 
 - **Chengyue Zhang (data and features, related work).** Downloaded and inspected the dataset and built everything that turns it into model input: the pcapML reader, the nPrint bit-level encoder, the shared loader with its IP and port handling, the capture-burst grouping, the dataset inspection script and the unit tests for them. Found that the dataset has no session identifier, which shaped the session split. Wrote the related-work paragraph, the first outline of this report and the class-size figure.
@@ -217,8 +215,6 @@ Our roles shifted a little from the plan in the proposal as work moved between u
 - **All of us:** the report, the README and code review. Chengyue ran the final run-all test on a fresh clone.
 
 ## 10. Acknowledgments
-
-<!-- Keep this in sync with ACKNOWLEDGMENTS.md. -->
 
 - **Data and code we built on:** the pcapML version of netML Non-VPN from the nPrint benchmarks page; the ISCX VPN-nonVPN dataset (University of New Brunswick); the netML challenge. UNB asks that any use of its datasets cite the dataset and its paper (see `data/README.md`); we cite both.
 - **Papers:** the references below.
